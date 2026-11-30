@@ -168,6 +168,7 @@ function renderLogin(msg = "") {
   // 교사: 처음이면 비밀번호 정하기, 그다음부터는 그 비밀번호로만
   let setupMode = false;
   teacherApi(null, "GET").then((j) => {
+    if (j.error) { $("#tErr").textContent = j.error; return; }
     setupMode = !!j.setup;
     if (setupMode) {
       $("#tHint").innerHTML = "<b>처음 사용입니다.</b> 교사 비밀번호(8자 이상)를 정하세요. 처음 정한 사람만 교사로 들어올 수 있으니 <b>담임 선생님이 직접</b> 정하세요.";

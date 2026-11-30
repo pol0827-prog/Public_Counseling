@@ -46,9 +46,7 @@ Vercel(웹 주소) + Firebase(저장·로그인)로 운영합니다.
 ### 2. Vercel 배포
 1. 이 폴더를 GitHub **비공개(private)** 저장소에 올리고 <https://vercel.com>에서 Import
 2. Vercel 프로젝트 → Settings → **Environment Variables**
-   - `FIREBASE_SERVICE_ACCOUNT_B64` : 8번 JSON 파일을 base64로 바꾼 값
-     - Mac/Linux: `base64 -i 키파일.json | tr -d '\n'`
-     - Windows PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("키파일.json"))`
+   - `FIREBASE_SERVICE_ACCOUNT` : 8번 JSON 파일을 메모장으로 열어 `{` 부터 `}` 까지 **통째로 복사해 붙여 넣기**
    - `RATE_SALT` : 아무 긴 글자 (예: 무작위 30자)
    - `NUMBER_PEPPER` : 아무 긴 글자 (무작위 32자 이상, **절대 바꾸지 말고 공유하지 말 것** — 바꾸면 이미 나눠 준 개인번호가 모두 안 맞게 됨)
 3. Deploy → **바로 접속해서 교사 비밀번호를 정하기** (다른 사람이 먼저 정하지 않도록)
