@@ -8,12 +8,11 @@ export default async function handler(req, res) {
   try { admin = init(); numKey("0"); } catch (e) { return res.status(500).json({ error: "서버 설정을 확인하세요: " + e.message }); }
   const db = admin.firestore();
 
-  // 교사 확인: 로그인 토큰의 uid 가 config/owner 와 같아야 함
+  // 교사 확인: 교사 비밀번호로 받은 로그인 토큰(role: teacher)만 통과
   const token = String(req.headers.authorization || "").replace(/^Bearer /, "");
-  let uid;
-  try { uid = (await admin.auth().verifyIdToken(token)).uid; } catch { return res.status(401).json({ error: "다시 로그인하세요." }); }
-  const owner = await db.doc("config/owner").get();
-  if (!owner.exists || owner.data().uid !== uid) return res.status(403).json({ error: "교사 계정만 발급할 수 있습니다." });
+  let role;
+  try { role = (await admin.auth().verifyIdToken(token)).role; } catch { return res.status(401).json({ error: "다시 로그인하세요." }); }
+  if (role !== "teacher") return res.status(403).json({ error: "교사만 발급할 수 있습니다." });
 
   const { cardId, student, parent, remove } = req.body || {};
   if (typeof cardId !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(cardId)) return res.status(400).json({ error: "카드를 찾을 수 없습니다." });

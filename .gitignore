@@ -1,0 +1,14 @@
+# 비밀 정보는 깃허브에 올리지 않음
+.env
+.env.*
+*.pem
+*-firebase-adminsdk-*.json
+service-account*.json
+serviceAccount*.json
+.vercel
+node_modules
+# 개인번호 안내문 PDF·명렬표 등은 이 폴더에 두지 말 것
+*.pdf
+*.xlsx
+*.xls
+*.csv

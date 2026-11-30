@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {
-  getAuth, GoogleAuthProvider, signInWithPopup, signInWithCustomToken, signOut,
+  getAuth, signInWithCustomToken, signOut,
   onAuthStateChanged, setPersistence, browserSessionPersistence,
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {
@@ -125,12 +125,14 @@ function renderLogin(msg = "") {
       <div class="err" id="codeErr"></div>
       <button class="btn pen" type="submit">카드 열기</button>
     </form>
-    <div class="panel">
+    <form class="panel" id="tForm" autocomplete="off">
       <h2>교사</h2>
-      <p>등록된 Google 계정으로 로그인합니다.</p>
-      <button class="btn" id="gBtn" type="button">Google 계정으로 로그인</button>
+      <p id="tHint">교사 비밀번호로 로그인합니다.</p>
+      <label class="field"><span>교사 비밀번호</span><input type="password" name="pw" required minlength="8" autocomplete="current-password"></label>
+      <label class="field" id="pw2Wrap" hidden><span>한 번 더 입력</span><input type="password" name="pw2" minlength="8" autocomplete="new-password"></label>
       <div class="err" id="tErr">${esc(msg)}</div>
-    </div>
+      <button class="btn" id="tBtn" type="submit">교사로 들어가기</button>
+    </form>
   </div>${PRIVACY}`;
 
   let role = "";
@@ -163,12 +165,39 @@ function renderLogin(msg = "") {
       await signInWithCustomToken(auth, j.token);
     } catch (ex) { err.textContent = ex.message; } finally { btn.disabled = false; }
   });
-  $("#gBtn").addEventListener("click", async () => {
+  // 교사: 처음이면 비밀번호 정하기, 그다음부터는 그 비밀번호로만
+  let setupMode = false;
+  teacherApi(null, "GET").then((j) => {
+    setupMode = !!j.setup;
+    if (setupMode) {
+      $("#tHint").innerHTML = "<b>처음 사용입니다.</b> 교사 비밀번호(8자 이상)를 정하세요. 처음 정한 사람만 교사로 들어올 수 있으니 <b>담임 선생님이 직접</b> 정하세요.";
+      $("#pw2Wrap").hidden = false; $("#tBtn").textContent = "교사 비밀번호 정하고 들어가기";
+    }
+  }).catch(() => {});
+  $("#tForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = e.target, err = $("#tErr"), btn = $("#tBtn");
+    err.textContent = "";
+    if (setupMode && f.pw.value !== f.pw2.value) { err.textContent = "두 번 입력한 비밀번호가 다릅니다."; return; }
+    btn.disabled = true;
     try {
+      const j = await teacherApi({ password: f.pw.value, setup: setupMode });
+      f.pw.value = ""; f.pw2.value = "";
+      if (!j.token) throw new Error(j.error || "교사 비밀번호가 맞지 않습니다.");
       await setPersistence(auth, browserSessionPersistence);
-      await signInWithPopup(auth, new GoogleAuthProvider());
-    } catch (ex) { $("#tErr").textContent = "로그인하지 못했습니다: " + ex.message; }
+      await signInWithCustomToken(auth, j.token);
+    } catch (ex) { err.textContent = ex.message; } finally { btn.disabled = false; }
   });
+}
+
+// 교사 비밀번호 확인·설정·변경 (서버에는 암호값만 저장, 이메일·Google 계정 없음)
+async function teacherApi(body, method = "POST") {
+  if (globalThis.__LOCAL_TEACHER__) return globalThis.__LOCAL_TEACHER__(body, method);
+  const r = await fetch("/api/teacher", method === "GET" ? { method } : {
+    method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  });
+  const j = await r.json().catch(() => ({}));
+  return r.ok ? j : { error: j.error || "교사 비밀번호가 맞지 않습니다." };
 }
 
 $("#logoutBtn").addEventListener("click", async () => { await flushNow(); await signOut(auth); });
@@ -182,47 +211,16 @@ onAuthStateChanged(auth, async (user) => {
     $("#who").textContent = claims.role === "student" ? "학생으로 접속" : "학부모로 접속";
     $("#logoutBtn").hidden = false;
     openCard(claims.cardId);
-  } else if (user.email && user.emailVerified) {
-    // 교사 계정 = 처음 로그인해 등록한 Google 계정 (config/owner)
-    const ownerRef = doc(db, "config", "owner");
-    let owner = null;
-    try { const o = await getDoc(ownerRef); owner = o.exists() ? o.data() : null; } catch {}
-    if (!owner) {
-      const ok = LOCAL ? true : await askOwner(user.email); // 로컬판은 이 컴퓨터가 곧 교사
-      if (!ok) { await signOut(auth); return; }
-      try { await setDoc(ownerRef, { uid: user.uid, email: user.email, at: serverTimestamp() }); owner = { uid: user.uid }; }
-      catch { await signOut(auth); renderLogin("교사 계정을 등록하지 못했습니다. 이미 다른 계정이 등록되었을 수 있습니다."); return; }
-      if (!LOCAL) toast(`${user.email} 계정을 교사 계정으로 등록했습니다.`);
-    }
-    if (owner.uid !== user.uid) {
-      await signOut(auth);
-      renderLogin("등록된 교사 계정이 아닙니다. 처음 로그인해 등록한 Google 계정으로 들어오세요.");
-      return;
-    }
+  } else if (claims.role === "teacher") {
     ctx = { role: "teacher" };
     $("#who").textContent = "";
     $("#logoutBtn").hidden = false;
     renderList();
   } else {
     await signOut(auth);
-    renderLogin("이메일 인증이 된 Google 계정으로 로그인하세요.");
+    renderLogin("다시 로그인하세요.");
   }
 });
-
-// 처음 교사 로그인: 이 계정을 교사 계정으로 등록할지 묻기
-function askOwner(email) {
-  return new Promise((resolve) => {
-    const body = openModal("교사 계정 등록", `
-      <p>아직 등록된 교사 계정이 없습니다. <b>${esc(email)}</b> 계정을 이 앱의 교사 계정으로 등록할까요?</p>
-      <p class="note">처음 등록한 계정만 교사로 들어올 수 있습니다. 나중에 바꾸려면 Firebase 콘솔에서 config/owner 문서를 지운 뒤 새 계정으로 다시 로그인하세요.</p>
-      <div class="row"><button class="btn pen" id="ownYes">이 계정으로 등록</button><button class="btn ghost" id="ownNo">취소</button></div>`);
-    let done = false;
-    const fin = (v) => { if (done) return; done = true; closeModal(); resolve(v); };
-    body.querySelector("#ownYes").addEventListener("click", () => fin(true));
-    body.querySelector("#ownNo").addEventListener("click", () => fin(false));
-    $("#modalClose").addEventListener("click", () => fin(false), { once: true });
-  });
-}
 
 // 자동 로그아웃
 let lastAct = Date.now();
@@ -256,7 +254,7 @@ function renderList() {
   <div id="listBox"><p class="loading">불러오는 중…</p></div>
   <div class="privacy">
     <b>데이터 정리</b> — 학생·학부모에게 졸업과 동시에 모두 삭제한다고 안내했습니다. 졸업하면 모든 카드를 지워 주세요. 지운 카드는 되살릴 수 없습니다.
-    <div style="margin-top:8px"><button class="btn danger small" id="wipeBtn">모든 카드 삭제…</button></div>
+    <div class="row" style="margin-top:8px"><button class="btn ghost small" id="pwBtn">교사 비밀번호 바꾸기</button><button class="btn danger small" id="wipeBtn">모든 카드 삭제…</button></div>
   </div>`;
 
   const qy = query(collection(db, "cards"), orderBy("label"));
@@ -285,6 +283,7 @@ function renderList() {
     toast(`${list.length}명의 카드를 입력한 내용 그대로 출력합니다. 인쇄 창에서 ‘PDF로 저장’을 고르면 파일로 저장됩니다.`);
   });
   $("#wipeBtn").addEventListener("click", wipeModal);
+  $("#pwBtn").addEventListener("click", pwModal);
   $("#listBox").addEventListener("click", (e) => {
     const b = e.target.closest("[data-act]"); if (!b) return;
     const c = cards.find((x) => x.id === b.dataset.id); if (!c) return;
@@ -389,7 +388,7 @@ function reissueModal(c) {
 function bulkModal() {
   const body = openModal("개인번호 일괄 발급", `
     <p>한 줄에 한 학생씩 <b>학생 개인번호</b>와 <b>학부모 개인번호</b>(각 6자리)를 적거나, 엑셀에서 두 열을 복사해 붙여 넣으세요.${LOCAL ? " 세 번째 칸에 이름을 적으면 카드에 이름도 들어갑니다(로컬판)." : ""}</p>
-    <textarea id="bulkTxt" autocomplete="off" spellcheck="false" style="min-height:220px;font:16px/1.6 ui-monospace,Menlo,monospace" placeholder="${LOCAL ? "123456  654321  홍길동\n" : "123456  654321\n"}"></textarea>
+    <textarea id="bulkTxt" autocomplete="off" spellcheck="false" style="min-height:220px;font:16px/1.6 ui-monospace,Menlo,monospace" placeholder="${LOCAL ? "학생번호 학부모번호 이름\n" : "학생번호 학부모번호\n"}"></textarea>
     <p class="note">줄마다 새 카드(K번호)가 만들어지고, 다 되면 안내문 전체를 한 번에 인쇄하거나 PDF 하나로 저장할 수 있습니다. <b>번호는 저장되지 않습니다.</b></p>
     <div class="err" id="bulkErr"></div>
     <div class="row"><button class="btn pen" id="bulkGo">카드 만들고 번호 발급</button></div>`);
@@ -475,6 +474,23 @@ function delModal(c) {
     <button class="btn danger" id="goDel">삭제</button>`);
   body.querySelector("#goDel").addEventListener("click", async () => {
     await deleteCardDeep(c.id); closeModal(); toast("삭제했습니다.");
+  });
+}
+
+function pwModal() {
+  const body = openModal("교사 비밀번호 바꾸기", `
+    <form id="pwf" autocomplete="off">
+      <label class="field"><span>지금 비밀번호</span><input type="password" name="cur" required minlength="8" autocomplete="current-password"></label>
+      <label class="field"><span>새 비밀번호 (8자 이상)</span><input type="password" name="n1" required minlength="8" autocomplete="new-password"></label>
+      <label class="field"><span>새 비밀번호 한 번 더</span><input type="password" name="n2" required minlength="8" autocomplete="new-password"></label>
+      <div class="err" id="pwErr"></div><button class="btn pen">바꾸기</button></form>`);
+  body.querySelector("#pwf").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    if (f.n1.value !== f.n2.value) { $("#pwErr").textContent = "새 비밀번호가 서로 다릅니다."; return; }
+    const j = await teacherApi({ password: f.cur.value, newPassword: f.n1.value });
+    if (j.error) { $("#pwErr").textContent = j.error; return; }
+    closeModal(); toast("교사 비밀번호를 바꿨습니다.");
   });
 }
 
