@@ -9,7 +9,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { firebaseConfig, EXAM_YEAR, GRADE, IDLE_LOGOUT_MIN } from "./config.js";
 import {
-  NAESIN, MOCK, MOCK_KEYS, SUSI, S4_MAIN, slotCount, finJCount, slotLabel, S4_RULE, S2_RULE, EXEMPT, EXEMPT_NOTE, FIN_GROUPS, STRAT, RESULT, ABSENT, AFTER, FIN_WAIT_NOTE, JS_GUN, PRED, PBASIS, CAREER, TRACKS, ROUNDS, NOTES, RETAKE, FIN_ROWS, MATCH, NOTICE, WRITE_RULE, completion, SUSI_RULE, STRAT_REC_TXT, TYPE_RULE, JC_ROUNDS, JC_RULE,
+  NAESIN, MOCK, MOCK_KEYS, SUSI, S4_MAIN, slotCount, finJCount, slotLabel, S4_RULE, S2_RULE, EXEMPT, EXEMPT_NOTE, FIN_GROUPS, STRAT, RESULT, ABSENT, AFTER, FIN_WAIT_NOTE, JS_GUN, PRED, PBASIS, CAREER, TRACKS, ROUNDS, NOTES, RETAKE, JCOK, FIN_ROWS, MATCH, NOTICE, WRITE_RULE, completion, SUSI_RULE, STRAT_REC_TXT, TYPE_RULE, JC_ROUNDS, JC_RULE,
   ROLE_NAME, getPath, esc, cardTitle, fieldLabel, examId, EX_CARD, isExample, guideHTML, PCONFIRM, PCHOICE, pcheckShort,
 } from "./schema.js";
 import { printCard, printFinal, printFinalAll, printSlips, formPages, PAGE_TITLES, CSS as FORM_CSS, susiRow, finRow } from "./print.js";
@@ -20,6 +20,21 @@ const auth = getAuth(app);
 const db = getFirestore(app);
 const $ = (s, r = document) => r.querySelector(s);
 const view = $("#view");
+// 미리보기 창 등 '양식 제출'이 막힌 곳에서도 로그인·입력 양식이 작동하도록:
+// 제출 버튼 클릭·Enter 를 직접 받아 submit 이벤트로 넘김 (실제 페이지 이동은 없음)
+function fireSubmit(form, e) {
+  e.preventDefault();
+  form.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("form button");
+  if (b && b.type === "submit" && !b.disabled) fireSubmit(b.form, e);
+}, true);
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Enter" || e.isComposing) return;
+  const el = e.target;
+  if (el.tagName === "INPUT" && el.form && !["button", "checkbox", "radio", "file"].includes(el.type)) fireSubmit(el.form, e);
+}, true);
 const ADIGA = "https://www.adiga.kr";
 // 로컬판(이 컴퓨터에만 저장)에서는 번호·이름 칸을 씀. 웹판에는 개인 인적사항을 넣지 않음.
 const LOCAL = !!globalThis.__LOCAL_JOIN__;
@@ -102,9 +117,7 @@ function renderLogin(msg = "") {
     <h3><span>!</span>로그인 안내</h3>
     <p style="margin:0 0 8px;font-weight:500">이 앱은 <b>학생·학부모·교사가 삼위일체</b>가 되어 대입 원서를 더 효율적으로 넣을 수 있게 하기 위해 만들었습니다.</p>
     <ul>
-      <li>학생 개인번호와 학부모 개인번호는 <b>학생, 학부모 개인 핸드폰 번호로 보냈습니다</b>.</li>
       <li>각자 안내받은 <b>개인번호</b>를 입력하고 들어옵니다.</li>
-      <li>선생님이 학생과 학부모 번호를 연결해 두면, 학부모는 학생이 작성한 내용을 볼 수 있습니다.</li>
       <li>학부모 개인번호로는 <b>확인만</b> 할 수 있고 수정은 할 수 없습니다. 수정하려면 <b>학생 개인번호</b>로 들어와 <b>학생 동의하에</b> 수정하세요.</li>
       <li>이 앱에는 부여된 <b>개인번호로만</b> 정보가 남고, 이름·학번·연락처 같은 <b>개인 인적사항은 들어가지 않습니다</b>.</li>
       <li><b>졸업과 동시에 자료를 모두 삭제</b>합니다.</li>
@@ -132,7 +145,7 @@ function renderLogin(msg = "") {
       <label class="field" id="pw2Wrap" hidden><span>한 번 더 입력</span><input type="password" name="pw2" minlength="8" autocomplete="new-password"></label>
       <div class="err" id="tErr">${esc(msg)}</div>
       <button class="btn" id="tBtn" type="submit">교사로 들어가기</button>
-      ${LOCAL ? `<button class="btn ghost small" id="tReset" type="button" style="margin-top:8px">교사 비밀번호를 잊었어요 (이 컴퓨터)</button>` : ""}
+      ${LOCAL ? `<button class="btn ghost small" id="tReset" type="button" style="margin-top:8px">교사 비밀번호를 잊었어요 (카드 모두 삭제)</button>` : ""}
     </form>
   </div>${PRIVACY}`;
 
@@ -178,9 +191,10 @@ function renderLogin(msg = "") {
   }).catch(() => {});
   // 로컬판: 이 컴퓨터에서 정한 교사 비밀번호만 지우고 다시 정함 (카드 내용은 그대로)
   $("#tReset")?.addEventListener("click", async () => {
-    if (!confirm("이 컴퓨터의 교사 비밀번호를 지우고 새로 정할까요?\n카드 내용은 지워지지 않습니다.")) return;
+    if (!confirm("교사 비밀번호를 잊으면 이 컴퓨터에 저장된 카드를 모두 지우고 처음부터 시작해야 합니다.\n(다른 사람이 비밀번호를 새로 정해 카드를 보는 것을 막기 위해서입니다.)\n\n정말 모두 지울까요?")) return;
+    if (prompt("지우려면 '모두 삭제' 라고 입력하세요.") !== "모두 삭제") return;
     await teacherApi({ reset: true }, "RESET");
-    renderLogin("교사 비밀번호를 지웠습니다. 새 비밀번호를 정하세요.");
+    renderLogin("이 컴퓨터의 카드와 교사 비밀번호를 모두 지웠습니다. 새 비밀번호를 정하세요.");
   });
   $("#tForm").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -534,14 +548,12 @@ const seg = (k, opts) =>
   `<div class="seg" data-k="${k}" role="group">${opts.map((o) => `<button type="button" data-v="${esc(o)}" aria-pressed="false" ${canWrite(k) ? "" : "disabled"}>${esc(o)}</button>`).join("")}</div>`;
 const num = 'inputmode="decimal"';
 
-function pcheckHTML() {
+// 2쪽(4년제)·3쪽(전문대) 끝의 학부모 확인 (큰 화면으로 작성)
+function pcheckHTML(k) {
   const me = ctx.role === "parent";
-  return `<section class="blk" id="sec-pcheck"><h2>학부모 확인 <small>${me ? "카드 내용을 보신 뒤 체크해 주세요" : "학부모만 체크할 수 있습니다"}</small></h2>
-    <div class="pcheck">
-      ${seg("pcheck.confirm", PCONFIRM)}
-      <div style="margin-top:10px">${seg("pcheck.choice", PCHOICE)}</div>
-      <p class="note" id="pSeen" style="margin-top:8px"></p>
-    </div></section>`;
+  return `<div class="pcheck" style="margin-top:16px"><p class="grp">학부모 확인 <small>${me ? "위 내용을 보신 뒤 체크해 주세요" : "학부모만 체크할 수 있습니다"}</small></p>
+      ${seg(`pcheck.${k}.confirm`, PCONFIRM)}
+      <div style="margin-top:10px">${seg(`pcheck.${k}.choice`, PCHOICE)}</div></div>`;
 }
 
 function careerHTML() {
@@ -551,10 +563,14 @@ function careerHTML() {
       ${inp("career.major", "희망 학과", "", "w2")}
     </div>
     <div style="margin-top:10px;font-size:13px;color:var(--mute)">희망 계열${seg("career.track", TRACKS)}</div>
+    <div class="fg" style="margin-top:8px">${inp("career.art", "예체능이면 분야 (예: 실용음악, 체육, 디자인)", "", "w2")}</div>
     <h3 style="margin:20px 0 8px">재수 생각</h3>
     <div style="font-size:13px;color:var(--mute)">재수 가능 여부${seg("plan.retake", RETAKE)}</div>
     <div class="fg">${inp("plan.line", "이 대학 라인 이하면 재수하겠다 (예: ○○대·△△대 라인 아래면 재수)", "", "w2")}</div>
     <div class="notes" style="margin-top:10px"><label>재수에 대한 생각 · 마음<textarea data-k="plan.mind" ${ro("plan")} style="min-height:90px"></textarea></label></div>
+    <h3 style="margin:20px 0 8px">전문대 진학</h3>
+    <div style="font-size:13px;color:var(--mute)">전문대 진학 가능 여부${seg("plan.jc", JCOK)}</div>
+    <div class="notes" style="margin-top:10px"><label>전문대 진학에 대한 생각<textarea data-k="plan.jcmind" ${ro("plan")} style="min-height:90px"></textarea></label></div>
   </section>`;
 }
 
@@ -653,7 +669,7 @@ const finEntry = (r) => {
 };
 function finHTML() {
   const row = finEntry;
-  return `<section class="blk" id="sec-fin"><h2>최종 수시 지원 결과 <small>상담 때 대학과 실제 원서 낸 대학이 다를 수 있어 따로 적습니다</small></h2>
+  return `<section class="blk" id="sec-fin"><h2>최종 수시 지원 결과(지원전, 지원후) <small>상담 때 대학과 실제 원서 낸 대학이 다를 수 있어 따로 적습니다</small></h2>
     <div class="tools" style="margin:0 0 10px"><span id="finSum" class="note" style="margin:0"></span></div>
     ${FIN_GROUPS.map((g) => `<h3 style="margin:16px 0 8px">${g.title} <small style="font-weight:400;color:var(--mute)">${g.key === "j" ? "개수 제한 없음 · 칸이 모자라면 계속 이어집니다" : g.n + "칸"}</small></h3>
       <div id="finlist-${g.key}">${Array.from({ length: (g.key === "j" ? finJCount(cur.fin, true) : g.n) + 1 }, (_, i) => row({ id: `${g.key}${i}`, group: g.key, no: i })).join("")}</div>`).join("")}
@@ -697,7 +713,7 @@ function openCard(id) {
       <div>
         <h1>${esc(cardTitle(EXAM_YEAR, GRADE))}</h1>
         <div class="idline" style="margin-top:10px">카드 번호 <b style="color:var(--pen);font-size:18px" id="cardLabel"></b> <span class="navg" id="nAllChip"></span>
-          </div>
+           <span class="note" id="pSeen"></span></div>
       </div>
       <div style="display:grid;gap:8px;justify-items:end">
         <div class="status"><span class="dot off" id="dot"></span><span id="conn">연결 중…</span></div>
@@ -710,11 +726,11 @@ function openCard(id) {
         </div>
       </div>
     </div>
-    ${ctx.role === "parent" ? `<p class="notice">학부모 개인번호로 들어오셨습니다. 학생이 작성한 내용은 <b>보기만</b> 할 수 있습니다. 아래 ‘학부모 확인’과 상담 기록의 ‘학부모 의견’ 칸만 작성할 수 있습니다.</p>` : ""}
+    ${ctx.role === "parent" ? `<p class="notice">학부모 개인번호로 들어오셨습니다. 학생이 작성한 내용은 <b>보기만</b> 할 수 있습니다. 2쪽·3쪽 아래 ‘학부모 확인’과 상담 기록의 ‘학부모 의견’ 칸만 작성할 수 있습니다.</p>` : ""}
     <div class="navrow">
-    <nav class="secnav scroll pagenav" aria-label="쪽">${PAGE_TITLES.map((t, i) => `<a href="#pg-${i + 1}">${t}</a>`).join("")}<a href="#sec-pcheck">학부모 확인</a><a href="#sec-hist">변경 기록</a></nav>
+    <nav class="secnav scroll pagenav" aria-label="쪽">${PAGE_TITLES.map((t, i) => `<a href="#pg-${i + 1}">${t}</a>`).join("")}<a href="#sec-hist">변경 기록</a></nav>
     <nav class="secnav scroll listnav" aria-label="구역">
-      <a href="#sec-guide">안내 사항</a><a href="#sec-pcheck">학부모 확인</a><a href="#sec-career">진로</a><a href="#sec-grade">성적</a><a href="#sec-s4">수시 4년제</a><a href="#sec-s2">수시 전문대</a><a href="#sec-notes">상담 기록</a><a href="#sec-fin">최종 수시 지원 결과</a><a href="#sec-hist">변경 기록</a>
+      <a href="#sec-guide">안내 사항</a><a href="#sec-career">진로</a><a href="#sec-grade">성적</a><a href="#sec-s4">수시 4년제</a><a href="#sec-s2">수시 전문대</a><a href="#sec-notes">상담 기록</a><a href="#sec-fin">최종 수시 지원 결과</a><a href="#sec-hist">변경 기록</a>
     </nav>
     <div class="modebar"><b>작성 방식</b>
       <div class="seg" id="modeSeg"><button type="button" data-v="table" aria-pressed="false">표로 작성 (인쇄물 양식 그대로)</button><button type="button" data-v="list" aria-pressed="false">큰 화면으로 작성</button></div></div>
@@ -724,7 +740,6 @@ function openCard(id) {
       <div class="guide">${guideHTML(`<a href="${ADIGA}" data-adiga="" target="_blank" rel="noopener noreferrer">대학어디가</a>`)}</div>
       <p class="note">화면 맨 위 <b>‘대학어디가 (새 창)’</b> 버튼을 누르면 대학어디가가 <b>새 창</b>으로 열립니다. Windows 키 + ← / → 로 두 창을 나란히 놓고 보면서 입력하세요.</p>
     </section>
-    ${pcheckHTML()}
     <div id="cardBody"></div>
     ${historyHTML()}
   </article>`;
@@ -834,7 +849,8 @@ function listBodyHTML() {
         return k === "s4" && i === S4_MAIN ? `<p class="grp" style="margin:18px 0 8px">+α · 6회 제한 밖 대학</p>
           <p class="note" style="margin:0 0 10px">${EXEMPT.map(([g, l]) => `<b>${esc(g)}</b> ${esc(l)}`).join(" · ")}. 해마다 바뀔 수 있으니 모집요강으로 다시 확인하세요.</p>` + h : h;
       }).join("")}</div>
-      ${k === "s2" ? `<p class="note">전문대는 개수 제한이 없습니다. 마지막 칸을 쓰면 빈 칸이 자동으로 하나 더 생깁니다.</p>` : ""}</section>`).join("")}
+      ${k === "s2" ? `<p class="note">전문대는 개수 제한이 없습니다. 마지막 칸을 쓰면 빈 칸이 자동으로 하나 더 생깁니다.</p>` : ""}
+      ${pcheckHTML(k)}</section>`).join("")}
     ${roundsHTML()}
     ${finHTML()}
 `;
@@ -1048,7 +1064,7 @@ function refreshSummaries() {
   const cb = $("#compBar"); if (cb) cb.style.width = cp.pct + "%";
   const ct = $("#compTxt"); if (ct) ct.textContent = cp.n ? `내 작성률 ${cp.pct}% · 작성한 대학 ${cp.n}곳 — 작성이 다 된 학생부터 상담합니다` : "내 작성률 0% — 아직 대학을 적지 않았습니다. 작성이 다 된 학생부터 상담합니다";
   const nc = $("#nAllChip");
-  if (nc) nc.textContent = `내신 총평균 ${liveVal("g.nAll") || "-"}`;
+  if (nc) nc.textContent = liveVal("g.nAll") || "-";
   const ps = $("#pSeen");
   if (ps) { const ls = tsDate(cur.pcheck?.lastSeen); ps.textContent = ls ? `학부모 마지막 열람: ${hhmm(ls)}` : "학부모가 아직 카드를 열어 보지 않았습니다."; }
   const fs = $("#finSum");

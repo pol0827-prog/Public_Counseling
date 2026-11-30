@@ -2,12 +2,12 @@
 import { EXAM_YEAR, GRADE } from "./config.js";
 import {
   NAESIN, MOCK, MOCK_KEYS, SUSI, S4_MAIN, slotCount, slotLabel, S4_RULE, S2_RULE, EXEMPT_NOTE, STRAT, RESULT, ABSENT, AFTER, FIN_WAIT_NOTE, JS_GUN, PRED, CAREER, TRACKS, RETAKE,
-  FIN_ROWS, FIN_GROUPS, finJCount, ROUNDS, NOTES, MATCH, PBASIS, EX_CARD, isExample, guideHTML, PCHOICE, NOTICE, SUSI_RULE, STRAT_REC_TXT, TYPE_RULE, JC_ROUNDS, JC_RULE, getPath, esc, cardTitle,
+  FIN_ROWS, FIN_GROUPS, finJCount, ROUNDS, NOTES, MATCH, PBASIS, EX_CARD, isExample, guideHTML, JCOK, PCHOICE, PCONFIRM, NOTICE, SUSI_RULE, STRAT_REC_TXT, TYPE_RULE, JC_ROUNDS, JC_RULE, getPath, esc, cardTitle,
 } from "./schema.js";
 
 export const CSS = `
 @page{size:A4 landscape;margin:8mm 8mm 10mm;@bottom-center{content:counter(page) " / " counter(pages) "쪽";font:8pt "Noto Sans KR","Malgun Gothic",sans-serif;color:#444}}
-.pp .og3,.pp .og2{display:grid;justify-content:center;gap:0 1.4mm;white-space:nowrap;font-size:6.2pt;line-height:1.08;text-align:left}.pp .og3{grid-template-columns:repeat(3,auto)}.pp .og2{grid-template-columns:repeat(2,auto)}.pp .fint td,.pp .fint th{padding:.35mm .5mm;font-size:7.5pt}.pp .finnote{margin:2mm 0 1mm;font-size:8pt;border:.6pt solid #000;padding:1.5mm 2mm}
+.pp .og3,.pp .og2{display:grid;justify-content:center;gap:0 1.4mm;white-space:nowrap;font-size:6.1pt;line-height:1;text-align:left}.pp .og3{grid-template-columns:repeat(3,auto)}.pp .og2{grid-template-columns:repeat(2,auto)}.pp .fint td,.pp .fint th{padding:.35mm .5mm;font-size:7.5pt}.pp .fint th.ph{font-size:7.5pt;padding:.2mm;line-height:1.1;letter-spacing:.3em;background:#ececec}.pp .fint th.ph2{background:#dcdcdc}.pp .artf{display:inline-block;min-width:32mm;border-bottom:.5pt solid #000;vertical-align:bottom}.pp .artf .fi{width:32mm}.pp .pcb{margin-top:1.5mm}.pp .pcb td,.pp .pcb th{height:7mm}.pp .finnote{margin:2mm 0 1mm;font-size:8pt;border:.6pt solid #000;padding:1.5mm 2mm}
 .pp{font:8pt/1.3 "Noto Sans KR","Malgun Gothic",sans-serif;color:#000}
 .pp h1{font-size:13pt;text-align:center;margin:0 0 3mm;font-weight:700}
 .pp .idr{display:flex;justify-content:flex-end;gap:10mm;font-size:10pt;margin-bottom:2mm}
@@ -70,12 +70,14 @@ function page1(d, ed) {
   return `${head(d, ed)}
   ${ed ? `<details class="gdd"${ed.guideOpen ? " open" : ""}><summary class="gdt">안내 사항 <small>작성 전에 꼭 읽어 주세요 · 눌러서 펼치기/접기</small></summary>` : `<h2 class="gdt" style="margin-top:0">안내 사항 <small>작성 전에 꼭 읽어 주세요</small></h2>`}
   <div class="gd2">${guideHTML('<a href="https://www.adiga.kr" style="color:#1f3fb0">대학어디가(www.adiga.kr)</a>')}</div>${ed ? "</details>" : ""}
-  <h2 class="gdt" style="margin-top:0">진로 희망 · 재수 생각 · 학부모 확인 · 성적</h2>
+  <h2 class="gdt" style="margin-top:0">진로 희망 · 재수 생각 · 전문대 진학 · 성적</h2>
   <table><tr><th style="width:16%">${CAREER[0][1]}</th>${td("career.field", 'style="width:34%"')}<th style="width:16%">${CAREER[1][1]}</th>${td("career.major")}</tr>
-  <tr><th>희망 계열</th><td class="l" colspan="3">${opts("career.track", TRACKS, true)}</td></tr>
+  <tr><th>희망 계열</th><td class="l" colspan="3">${opts("career.track", TRACKS.slice(0, TRACKS.indexOf("예체능") + 1), true)}(분야: ${ed ? `<span class="artf">${v("career.art")}</span>` : `<span class="artf">${esc(d ? getPath(d, "career.art") ?? "" : "")}</span>`}) &nbsp; ${opts("career.track", TRACKS.slice(TRACKS.indexOf("예체능") + 1), true)}</td></tr>
   <tr><th>재수 가능 여부</th><td class="l">${opts("plan.retake", RETAKE, true)}</td><th>이 라인 이하면 재수</th>${td("plan.line")}</tr>
   <tr><th>재수에 대한 생각</th><td class="v l" colspan="3" style="height:7mm;vertical-align:top;white-space:pre-wrap">${v("plan.mind", true)}</td></tr>
-  <tr><th>학부모 확인</th><td class="l" colspan="3">${opts("pcheck.choice", PCHOICE, true)} &nbsp;&nbsp;&nbsp; 학부모 서명: ______________</td></tr></table>
+  <tr><th>전문대 진학 가능 여부</th><td class="l" colspan="3">${opts("plan.jc", JCOK, true)}</td></tr>
+  <tr><th>전문대 진학에 대한 생각</th><td class="v l" colspan="3" style="height:7mm;vertical-align:top;white-space:pre-wrap">${v("plan.jcmind", true)}</td></tr>
+</table>
   <table><tr><th style="width:12%">내신 평균 등급</th>${NAESIN.map(([k, l]) => `<th style="width:11%">${l.replace(" 전과목 내신 평균 등급", "").replace("3개년 총", "3개년 전체")}</th>${td(`g.${k}`)}`).join("")}</tr></table>
   <table><thead><tr><th rowspan="2" style="width:16%">모의고사</th>${MOCK.map((m) => `<th colspan="${m.p ? 2 : 1}">${m.sub}</th>`).join("")}</tr>
   <tr>${MOCK.map((m) => (m.p ? "<th>등급</th><th>백분위</th>" : "<th>등급</th>")).join("")}</tr></thead><tbody>${mockRows}</tbody></table>
@@ -134,14 +136,15 @@ function jsTable(d, ed) {
 export function finRow(d, gkey, no, ed) {
   const { td, opts } = make(d, ed);
   const p = `fin.${gkey}${no}`;
-  return `<tr data-slot="${no}"><th>${no}${no === 0 ? ' <span style="color:#8a8a8a;font-weight:400">예시</span>' : ""}</th>${td(`${p}.univ`, 'style="height:5.6mm"')}${td(`${p}.type`)}${td(`${p}.major`)}${td(`${p}.quota`)}${td(`${p}.comp`)}<td><div class="og3">${opts(`${p}.strat`, STRAT)}</div></td>${td(`${p}.exam`)}${td(`${p}.ann`)}<td><div class="og2">${opts(`${p}.res`, RESULT)}</div></td>${td(`${p}.wait`)}<td><div class="og2">${opts(`${p}.absent`, ABSENT)}</div></td></tr>`;
+  return `<tr data-slot="${no}"><th>${no}${no === 0 ? ' <span style="color:#8a8a8a;font-weight:400">예시</span>' : ""}</th>${td(`${p}.univ`, 'style="height:5mm"')}${td(`${p}.type`)}${td(`${p}.major`)}${td(`${p}.quota`)}${td(`${p}.comp`)}<td><div class="og3">${opts(`${p}.strat`, STRAT)}</div></td>${td(`${p}.exam`)}${td(`${p}.ann`)}<td><div class="og2">${opts(`${p}.res`, RESULT)}</div></td>${td(`${p}.wait`)}<td><div class="og2">${opts(`${p}.absent`, ABSENT)}</div></td></tr>`;
 }
 export function finTable(d, ed) {
-  return `<h1 style="font-size:11pt;text-align:left">최종 수시 지원 결과</h1>
+  return `<h1 style="font-size:11pt;text-align:left">최종 수시 지원 결과(지원전, 지원후)</h1>
   ${FIN_GROUPS.map((g) => {
     const n = g.key === "j" ? finJCount(d?.fin, !!ed) : g.n;
     return `<table class="fint"${ed ? ` id="t-fin-${g.key}"` : ""}><colgroup><col style="width:4%"><col style="width:11%"><col style="width:8%"><col style="width:10%"><col style="width:5%"><col style="width:5%"><col style="width:13%"><col style="width:9%"><col style="width:6%"><col style="width:13%"><col style="width:5%"><col style="width:11%"></colgroup>
-  <thead><tr><th>${g.title}</th><th>대학</th><th>전형</th><th>모집단위(학과)</th><th>최종<br>모집인원</th><th>최종<br>경쟁률</th><th>지원 전략</th><th>면접·실기·논술<br>일정</th><th>합격자<br>발표일</th><th>합격자 발표 결과</th><th>예비<br>번호</th><th>불참</th></tr></thead>
+  <thead><tr><th rowspan="2">${g.title}</th><th colspan="8" class="ph">지원 전</th><th colspan="3" class="ph ph2">지원 후</th></tr>
+  <tr><th>대학</th><th>전형</th><th>모집단위(학과)</th><th>모집인원</th><th>경쟁률</th><th>지원 전략</th><th>면접·실기·논술 일정</th><th>발표일</th><th class="ph2">합격자 발표 결과</th><th class="ph2">예비번호</th><th class="ph2">불참</th></tr></thead>
   <tbody>${Array.from({ length: n + 1 }, (_, i) => finRow(d, g.key, i, ed)).join("")}</tbody></table>`;
   }).join("")}
   <div class="finnote">※ ${FIN_WAIT_NOTE}<br><b>모두 떨어진 경우:</b> &nbsp;${make(d, ed).opts("fin.after", AFTER, true)}</div>`;
@@ -154,16 +157,22 @@ function roundsTable(d, ed) {
 }
 
 // 5쪽 각각의 내용 (인쇄와 화면 편집이 같은 표를 씀)
+// 2쪽·3쪽 아래 학부모 확인란 (학부모만 체크, 종이에는 서명)
+function pcheckBox(d, k, ed) {
+  const { opts } = make(d, ed);
+  return `<table class="pcb"${ed ? ` id="pc-${k}"` : ""}><tr><th style="width:11%">학부모 확인</th><td class="l">${opts(`pcheck.${k}.confirm`, PCONFIRM, true)} &nbsp; ${opts(`pcheck.${k}.choice`, PCHOICE, true)}</td><td style="width:24%" class="l">학부모 서명: </td></tr></table>`;
+}
+
 export function formPages(d, ed) {
   return [
     page1(d, ed),
-    head(d, ed) + susiTable(d, "s4", ed),
-    head(d, ed) + susiTable(d, "s2", ed),
+    head(d, ed) + susiTable(d, "s4", ed) + pcheckBox(d, "s4", ed),
+    head(d, ed) + susiTable(d, "s2", ed) + pcheckBox(d, "s2", ed),
     head(d, ed) + roundsTable(d, ed),
     head(d, ed) + finTable(d, ed),
   ];
 }
-export const PAGE_TITLES = ["1쪽 안내·진로·성적", "2쪽 수시 4년제", "3쪽 수시 전문대", "4쪽 상담 기록", "5쪽 최종 수시 지원 결과"];
+export const PAGE_TITLES = ["1쪽 학생 성적 및 진로 정보", "2쪽 수시 지원 4년제", "3쪽 수시 지원 전문대", "4쪽 수시 지원 상담 기록", "5쪽 최종 수시 지원 결과(지원전, 지원후)"];
 
 export function printCard(d, opts = {}) {
   const when = new Date().toLocaleString("ko-KR");

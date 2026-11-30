@@ -413,7 +413,8 @@ body.fullw .card.tabbed section.blk{padding-top:2px}
 .pp.edit .opts2 .seg.ck button{font-size:10.5px}
 body.fullw .navrow{background:transparent}
 body.fullw .secnav{background:transparent}
-.navg{display:inline-block;margin-left:6px;padding:2px 10px;border-radius:999px;background:var(--ink);color:var(--paper);font-weight:700;font-size:14px;white-space:nowrap}
+.navg{display:inline-flex;align-items:baseline;gap:6px;margin-left:10px;padding:4px 14px;border-radius:999px;background:var(--pen);color:#fff;font-weight:800;font-size:20px;white-space:nowrap;box-shadow:0 0 0 3px var(--hi)}
+.navg::before{content:"내신 총평균";font-size:12px;font-weight:600;opacity:.85}
 .pp.edit .big td:first-child .seg.ck{display:grid;grid-template-columns:1fr 1fr;justify-items:start;margin-top:2px}
 
 /* ───────── 화면 전체 사용 (좌우 여백 없음, 크고 시원하게) ───────── */
@@ -440,7 +441,8 @@ table.list th,table.list td{font-size:16px;padding:12px 14px}
 .pp.edit h1+.idr+h1{margin:2px 0 4px;font-size:clamp(13px,1vw,18px)}
 @media(max-height:800px){.fsheet .pp.edit{font-size:11px}.pp.edit .fi,.pp.edit table:not(.su) td.v .fi{min-height:18px;padding:1px 2px}.pp.edit table.su .fi{min-height:16px}}
 .fab{position:fixed;right:clamp(12px,2vw,28px);bottom:clamp(12px,2vw,28px);z-index:40;box-shadow:0 10px 24px -10px #0007;min-height:50px;font-size:16px}
-.navg.sm{font-size:12px;padding:1px 8px;margin-left:4px}
+.navg.sm{font-size:15px;padding:2px 10px;margin-left:6px;box-shadow:none;gap:4px}
+.navg.sm::before{content:"내신";font-size:11px}
 @media print{.fab{display:none!important}}
 #saveSt{min-width:16em;justify-content:flex-end}
 body.fullw #saveSt{min-width:19em}

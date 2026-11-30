@@ -52,8 +52,11 @@ export function fieldLabel(k, card = {}) {
   }
   if (p[0] === "career") return (CAREER.find((x) => x[0] === p[1]) || [, p[1]])[1];
   if (p[0] === "who") return { no: "번호", name: "이름" }[p[1]] || p[1];
-  if (p[0] === "pcheck") return { confirm: "학부모 확인", choice: "학부모 의견" }[p[1]] || p[1];
-  if (p[0] === "plan") return { retake: "재수 가능 여부", line: "재수를 생각하는 대학 라인", mind: "재수에 대한 생각" }[p[1]] || p[1];
+  if (p[0] === "pcheck") {
+    const pg = { s4: "4년제 ", s2: "전문대 " }[p[1]] || "", f = p[2] || p[1];
+    return `학부모 확인 ${pg}· ${{ confirm: "확인", choice: "의견" }[f] || f}`;
+  }
+  if (p[0] === "plan") return { retake: "재수 가능 여부", line: "재수를 생각하는 대학 라인", mind: "재수에 대한 생각", jc: "전문대 진학 가능 여부", jcmind: "전문대 진학에 대한 생각" }[p[1]] || p[1];
   if (p[0] === "fin" && p[1] === "after") return "모두 떨어진 경우 재수 생각";
   if (p[0] === "fin") return `최종 수시 지원 ${p[1][0] === "j" ? "전문대" : "4년제"} ${p[1].slice(1)} · ${FIN_FL[p[2]] || p[2]}`;
   if (p[0] === "s4" || p[0] === "s2") {
@@ -136,11 +139,13 @@ export const CAREER = [
   ["field", "진로 희망 분야"],
   ["major", "희망 학과"],
   ["track", "희망 계열"],
+  ["art", "예체능 분야"],
 ];
-export const TRACKS = ["인문", "사회", "교육", "공학", "자연", "의약", "예체능", "기타"];
+export const TRACKS = ["인문", "사회", "교육", "공학", "자연", "의약", "예체능", "기타"]; // 예체능은 분야(career.art)도 적음
 
 // 재수 생각
 export const RETAKE = ["가능", "고민 중", "어려움"];
+export const JCOK = ["가능", "고민 중", "어려움"]; // 전문대 진학 가능 여부
 
 // 최종 수시 지원 대학 (상담 때 대학과 실제 원서 낸 대학이 다를 수 있어 따로 기록)
 export const FIN_GROUPS = [
@@ -229,9 +234,13 @@ export const SUSI_RULE = "수능날 대박을 기대하지 말고, 수시 중 1�
 // 학부모 확인
 export const PCONFIRM = ["확인했습니다"];
 export const PCHOICE = ["학생이 작성하는 대로 지원하고자 함", "학생과 조율하여 다시 작성하고자 함"];
-export const pcheckShort = (p) => !p ? "미열람"
-  : p.choice === PCHOICE[0] ? "그대로 지원" : p.choice === PCHOICE[1] ? "조율 후 재작성"
-  : p.confirm ? "확인함" : p.lastSeen ? "열람만 함" : "미열람";
+// 2쪽(4년제)·3쪽(전문대)마다 학부모 확인: pcheck.s4 / pcheck.s2 = { confirm, choice }
+export const PCHECK_PAGES = [["s4", "4년제"], ["s2", "전문대"]];
+const pShort = (x) => !x ? "" : x.choice === PCHOICE[0] ? "그대로 지원" : x.choice === PCHOICE[1] ? "조율 후 재작성" : x.confirm ? "확인함" : "";
+export const pcheckShort = (p) => {
+  const parts = PCHECK_PAGES.map(([k, l]) => pShort(p?.[k]) && `${l} ${pShort(p[k])}`).filter(Boolean);
+  return parts.length ? parts.join(" · ") : p?.lastSeen ? "열람만 함" : "미열람";
+};
 
 export const MATCH = ["100%", "80%", "60%", "40%", "20%", "0%"];
 
