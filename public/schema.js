@@ -118,6 +118,7 @@ export const S2_RULE = "전문대는 지원 개수 제한이 없습니다. 원�
 export const STRAT = ["과상향", "상향", "소신", "적정", "안정", "하향"];
 // 최종 수시 지원 결과: 합격자 발표 결과, 모두 떨어진 경우 재수 생각
 export const RESULT = ["1단계 합격", "최종 합격", "예비번호 대기", "불합격"];
+export const ABSENT = ["면접 불참", "실기 불참", "논술 불참", "수능 불참"];
 export const AFTER = ["재수할 생각이다", "재수할 생각이 없다"];
 export const FIN_WAIT_NOTE = "모두 예비번호를 받은 경우, 예비번호를 기다리는 동안에도 <b>전문대 수시 2차</b>에 지원할 수 있습니다. 정시 생각이 없는 학생은 이때라도 전문대 수시 2차에 지원합니다.";
 // 수시 6장 추천 구성
@@ -149,7 +150,7 @@ export const FIN_GROUPS = [
 export const FIN_ROWS = FIN_GROUPS.flatMap((g) =>
   Array.from({ length: g.n }, (_, i) => ({ id: `${g.key}${i + 1}`, group: g.key, no: i + 1, label: `${g.title} ${i + 1}` })));
 export const FIN_FL = {
-  univ: "대학", type: "전형", major: "모집단위", quota: "최종 모집인원", comp: "최종 경쟁률", strat: "지원 전략", exam: "면접·실기·논술 일정", ann: "합격자 발표일", res: "발표 결과", wait: "예비번호",
+  univ: "대학", type: "전형", major: "모집단위", quota: "최종 모집인원", comp: "최종 경쟁률", strat: "지원 전략", exam: "면접·실기·논술 일정", ann: "합격자 발표일", res: "발표 결과", wait: "예비번호", absent: "불참",
 };
 
 // 1·2·3차 상담. 필드 이름은 c1_stu 처럼 최상위에 둡니다(보안 규칙이 역할별로 막기 쉽도록).
@@ -266,4 +267,4 @@ export const EX_CARD = {
 export const isExample = (k) => /^(s4|s2|js)\.r0\.|^fin\.(u|j)0\./.test(k);
 
 export const cardTitle = (year, grade) =>
-  `<${year}학년도 대입 수시/정시 지원 전략 상담용 카드>`;
+  `<${year}학년도 대입 수시 지원 전략 상담용 카드>`;

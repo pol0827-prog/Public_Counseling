@@ -1,7 +1,7 @@
 // 종이 양식 (A4 가로). HWP 원본 표 구성. 위쪽에 번호·이름·개인번호를 손으로 적는 칸 (로컬판은 번호·이름을 채움).
 import { EXAM_YEAR, GRADE } from "./config.js";
 import {
-  NAESIN, MOCK, MOCK_KEYS, SUSI, S4_MAIN, slotCount, slotLabel, S4_RULE, S2_RULE, EXEMPT_NOTE, STRAT, RESULT, AFTER, FIN_WAIT_NOTE, JS_GUN, PRED, CAREER, TRACKS, RETAKE,
+  NAESIN, MOCK, MOCK_KEYS, SUSI, S4_MAIN, slotCount, slotLabel, S4_RULE, S2_RULE, EXEMPT_NOTE, STRAT, RESULT, ABSENT, AFTER, FIN_WAIT_NOTE, JS_GUN, PRED, CAREER, TRACKS, RETAKE,
   FIN_ROWS, FIN_GROUPS, finJCount, ROUNDS, NOTES, MATCH, PBASIS, EX_CARD, isExample, guideHTML, PCHOICE, NOTICE, SUSI_RULE, STRAT_REC_TXT, TYPE_RULE, JC_ROUNDS, JC_RULE, getPath, esc, cardTitle,
 } from "./schema.js";
 
@@ -57,12 +57,9 @@ function make(d, ed) {
 }
 
 function head(d, ed) {
-  // 번호·이름·개인번호 (웹판은 손으로 적는 빈칸, 로컬판은 번호·이름을 채움. 개인번호는 어디에도 저장되지 않으므로 항상 빈칸)
-  const local = !!globalThis.__LOCAL_JOIN__;
-  const val = (k, w) => (local && ed) ? `<input class="fi" data-k="${k}" ${ed.canWrite(k) ? "" : "readonly"} style="width:${w}mm;border-bottom:.6pt solid #000">`
-    : (local && getPath(d, k)) ? `<b>${esc(getPath(d, k))}</b>` : `<span style="min-width:${w}mm"></span>`;
+  // 카드 번호만 (이름·번호·개인번호는 적지 않음). 빈 양식은 손으로 적는 빈칸
   return `<h1>${esc(cardTitle(EXAM_YEAR, GRADE))}</h1>
-  <div class="idr"><div>번호: ${val("who.no", 14)}</div><div>이름: ${val("who.name", 30)}</div><div>개인번호: <span style="min-width:30mm"></span></div></div>`;
+  <div class="idr"><div>카드 번호: ${d?.label ? `<b>${esc(d.label)}</b>` : `<span style="min-width:22mm"></span>`}</div></div>`;
 }
 
 function page1(d, ed) {
@@ -90,8 +87,7 @@ function page1(d, ed) {
 // 화면 편집 때만 대학명 칸에 '어디가' 링크 (인쇄에는 안 나옴)
 function adigaCell(td, p, ed, j) {
   const cell = td(`${p}.univ`, 'rowspan="2"');
-  if (!ed || j === 0) return cell;
-  return cell.replace(/<\/td>$/, `<a class="mini" href="https://www.adiga.kr" data-adiga="${p}" target="_blank" rel="noopener noreferrer">어디가 ↗</a></td>`);
+  return cell; // 대학어디가는 화면 맨 위 버튼 하나로만
 }
 export function susiRow(d, key, j, ed) {
   const c = SUSI[key];
@@ -138,14 +134,14 @@ function jsTable(d, ed) {
 export function finRow(d, gkey, no, ed) {
   const { td, opts } = make(d, ed);
   const p = `fin.${gkey}${no}`;
-  return `<tr data-slot="${no}"><th>${no}${no === 0 ? ' <span style="color:#8a8a8a;font-weight:400">예시</span>' : ""}</th>${td(`${p}.univ`, 'style="height:5.6mm"')}${td(`${p}.type`)}${td(`${p}.major`)}${td(`${p}.quota`)}${td(`${p}.comp`)}<td><div class="og3">${opts(`${p}.strat`, STRAT)}</div></td>${td(`${p}.exam`)}${td(`${p}.ann`)}<td><div class="og2">${opts(`${p}.res`, RESULT)}</div></td>${td(`${p}.wait`)}</tr>`;
+  return `<tr data-slot="${no}"><th>${no}${no === 0 ? ' <span style="color:#8a8a8a;font-weight:400">예시</span>' : ""}</th>${td(`${p}.univ`, 'style="height:5.6mm"')}${td(`${p}.type`)}${td(`${p}.major`)}${td(`${p}.quota`)}${td(`${p}.comp`)}<td><div class="og3">${opts(`${p}.strat`, STRAT)}</div></td>${td(`${p}.exam`)}${td(`${p}.ann`)}<td><div class="og2">${opts(`${p}.res`, RESULT)}</div></td>${td(`${p}.wait`)}<td><div class="og2">${opts(`${p}.absent`, ABSENT)}</div></td></tr>`;
 }
 export function finTable(d, ed) {
   return `<h1 style="font-size:11pt;text-align:left">최종 수시 지원 결과</h1>
   ${FIN_GROUPS.map((g) => {
     const n = g.key === "j" ? finJCount(d?.fin, !!ed) : g.n;
-    return `<table class="fint"${ed ? ` id="t-fin-${g.key}"` : ""}><colgroup><col style="width:5%"><col style="width:12%"><col style="width:9%"><col style="width:11%"><col style="width:5%"><col style="width:5%"><col style="width:14%"><col style="width:10%"><col style="width:7%"><col style="width:15%"><col style="width:7%"></colgroup>
-  <thead><tr><th>${g.title}</th><th>대학</th><th>전형</th><th>모집단위(학과)</th><th>최종<br>모집인원</th><th>최종<br>경쟁률</th><th>지원 전략</th><th>면접·실기·논술<br>일정</th><th>합격자<br>발표일</th><th>합격자 발표 결과</th><th>예비번호</th></tr></thead>
+    return `<table class="fint"${ed ? ` id="t-fin-${g.key}"` : ""}><colgroup><col style="width:4%"><col style="width:11%"><col style="width:8%"><col style="width:10%"><col style="width:5%"><col style="width:5%"><col style="width:13%"><col style="width:9%"><col style="width:6%"><col style="width:13%"><col style="width:5%"><col style="width:11%"></colgroup>
+  <thead><tr><th>${g.title}</th><th>대학</th><th>전형</th><th>모집단위(학과)</th><th>최종<br>모집인원</th><th>최종<br>경쟁률</th><th>지원 전략</th><th>면접·실기·논술<br>일정</th><th>합격자<br>발표일</th><th>합격자 발표 결과</th><th>예비<br>번호</th><th>불참</th></tr></thead>
   <tbody>${Array.from({ length: n + 1 }, (_, i) => finRow(d, g.key, i, ed)).join("")}</tbody></table>`;
   }).join("")}
   <div class="finnote">※ ${FIN_WAIT_NOTE}<br><b>모두 떨어진 경우:</b> &nbsp;${make(d, ed).opts("fin.after", AFTER, true)}</div>`;
@@ -203,17 +199,17 @@ export function printFinalAll(list, opts = {}) {
   const items = (fin, g) => Object.entries(fin || {})
     .filter(([id, r]) => id[0] === g && id.slice(1) !== "0" && r && String(r.univ || "").trim())
     .sort((a, b) => +a[0].slice(1) - +b[0].slice(1))
-    .map(([, r]) => `<div class="fi-item">${esc(r.univ)} ${esc(r.major || "")}${r.type ? ` <span class="sm">(${esc(r.type)})</span>` : ""}${r.comp ? ` <span class="sm">${esc(r.comp)}:1</span>` : ""}${r.strat ? ` <b class="sm">[${esc(r.strat)}]</b>` : ""}${r.res ? ` <b class="sm">→ ${esc(r.res)}${r.wait ? ` ${esc(r.wait)}번` : ""}</b>` : ""}</div>`);
+    .map(([, r]) => `<div class="fi-item">${esc(r.univ)} ${esc(r.major || "")}${r.type ? ` <span class="sm">(${esc(r.type)})</span>` : ""}${r.comp ? ` <span class="sm">${esc(r.comp)}:1</span>` : ""}${r.strat ? ` <b class="sm">[${esc(r.strat)}]</b>` : ""}${r.res ? ` <b class="sm">→ ${esc(r.res)}${r.wait ? ` ${esc(r.wait)}번` : ""}</b>` : ""}${r.absent ? ` <b class="sm">(${esc(r.absent)})</b>` : ""}</div>`);
   const rows = list.map((c) => {
     const u = items(c.fin, "u"), j = items(c.fin, "j");
-    return `<tr><td>${local ? esc(c.who?.no || "") : ""}</td><td>${local ? esc(c.who?.name || "") : ""}</td><td>${esc(c.label || "")}</td>
+    return `<tr><td>${esc(c.label || "")}</td>
       <td class="l">${u.join("") || "-"}</td><td>${u.length}</td><td class="l">${j.join("") || "-"}</td><td>${j.length}</td></tr>`;
   }).join("");
   return `<style>${CSS}
   .pp .fall td{vertical-align:top;font-size:7.5pt}.pp .fall .l{text-align:left}.pp .fi-item{padding:.3mm 0;border-bottom:.3pt dotted #bbb}.pp .fi-item:last-child{border:0}.pp .sm{color:#555;font-size:6.8pt}</style>
   <div class="pp"><h1>&lt;${esc(EXAM_YEAR)}학년도 대입 최종 수시 지원 결과 (전체)&gt;</h1>
-  <table class="fall"><colgroup><col style="width:5%"><col style="width:9%"><col style="width:6%"><col style="width:36%"><col style="width:4%"><col style="width:36%"><col style="width:4%"></colgroup>
-  <thead><tr><th>번호</th><th>이름</th><th>카드</th><th>4년제 (대학 · 학과 · 전형 · 경쟁률 · 전략 → 결과)</th><th>곳</th><th>전문대 (대학 · 학과 · 전형 · 경쟁률 · 전략 → 결과)</th><th>곳</th></tr></thead>
+  <table class="fall"><colgroup><col style="width:7%"><col style="width:42%"><col style="width:4%"><col style="width:43%"><col style="width:4%"></colgroup>
+  <thead><tr><th>카드 번호</th><th>4년제 (대학 · 학과 · 전형 · 경쟁률 · 전략 → 결과)</th><th>곳</th><th>전문대 (대학 · 학과 · 전형 · 경쟁률 · 전략 → 결과)</th><th>곳</th></tr></thead>
   <tbody>${rows}</tbody></table>
-  <p class="foot">출력 ${esc(new Date().toLocaleString("ko-KR"))} · ${list.length}명${local ? "" : " · 번호·이름은 손으로 적으세요"}</p></div>`;
+  <p class="foot">출력 ${esc(new Date().toLocaleString("ko-KR"))} · ${list.length}명</p></div>`;
 }

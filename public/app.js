@@ -9,7 +9,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { firebaseConfig, EXAM_YEAR, GRADE, IDLE_LOGOUT_MIN } from "./config.js";
 import {
-  NAESIN, MOCK, MOCK_KEYS, SUSI, S4_MAIN, slotCount, finJCount, slotLabel, S4_RULE, S2_RULE, EXEMPT, EXEMPT_NOTE, FIN_GROUPS, STRAT, RESULT, AFTER, FIN_WAIT_NOTE, JS_GUN, PRED, PBASIS, CAREER, TRACKS, ROUNDS, NOTES, RETAKE, FIN_ROWS, MATCH, NOTICE, WRITE_RULE, completion, SUSI_RULE, STRAT_REC_TXT, TYPE_RULE, JC_ROUNDS, JC_RULE,
+  NAESIN, MOCK, MOCK_KEYS, SUSI, S4_MAIN, slotCount, finJCount, slotLabel, S4_RULE, S2_RULE, EXEMPT, EXEMPT_NOTE, FIN_GROUPS, STRAT, RESULT, ABSENT, AFTER, FIN_WAIT_NOTE, JS_GUN, PRED, PBASIS, CAREER, TRACKS, ROUNDS, NOTES, RETAKE, FIN_ROWS, MATCH, NOTICE, WRITE_RULE, completion, SUSI_RULE, STRAT_REC_TXT, TYPE_RULE, JC_ROUNDS, JC_RULE,
   ROLE_NAME, getPath, esc, cardTitle, fieldLabel, examId, EX_CARD, isExample, guideHTML, PCONFIRM, PCHOICE, pcheckShort,
 } from "./schema.js";
 import { printCard, printFinal, printFinalAll, printSlips, formPages, PAGE_TITLES, CSS as FORM_CSS, susiRow, finRow } from "./print.js";
@@ -94,7 +94,7 @@ function renderLogin(msg = "") {
   $("#logoutBtn").hidden = true;
   view.innerHTML = `
   <div class="hero">
-    <h1>${EXAM_YEAR}학년도 대입<br>수시·정시 지원 전략 상담 카드</h1>
+    <h1>${EXAM_YEAR}학년도 대입<br>수시 지원 전략 상담 카드</h1>
     <span class="stroke" aria-hidden="true"></span>
     <p>학생 · 학부모 · 교사가 함께 쓰는 상담 카드</p>
   </div>
@@ -132,6 +132,7 @@ function renderLogin(msg = "") {
       <label class="field" id="pw2Wrap" hidden><span>한 번 더 입력</span><input type="password" name="pw2" minlength="8" autocomplete="new-password"></label>
       <div class="err" id="tErr">${esc(msg)}</div>
       <button class="btn" id="tBtn" type="submit">교사로 들어가기</button>
+      ${LOCAL ? `<button class="btn ghost small" id="tReset" type="button" style="margin-top:8px">교사 비밀번호를 잊었어요 (이 컴퓨터)</button>` : ""}
     </form>
   </div>${PRIVACY}`;
 
@@ -175,6 +176,12 @@ function renderLogin(msg = "") {
       $("#pw2Wrap").hidden = false; $("#tBtn").textContent = "교사 비밀번호 정하고 들어가기";
     }
   }).catch(() => {});
+  // 로컬판: 이 컴퓨터에서 정한 교사 비밀번호만 지우고 다시 정함 (카드 내용은 그대로)
+  $("#tReset")?.addEventListener("click", async () => {
+    if (!confirm("이 컴퓨터의 교사 비밀번호를 지우고 새로 정할까요?\n카드 내용은 지워지지 않습니다.")) return;
+    await teacherApi({ reset: true }, "RESET");
+    renderLogin("교사 비밀번호를 지웠습니다. 새 비밀번호를 정하세요.");
+  });
   $("#tForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     const f = e.target, err = $("#tErr"), btn = $("#tBtn");
@@ -245,12 +252,13 @@ function renderList() {
       <button class="btn pen" id="newBtn">+ 새 카드</button>
       <button class="btn pen" id="bulkBtn">개인번호 일괄 발급</button>
       <button class="btn ghost" id="impBtn">성적 자료 올리기 (엑셀·PDF)</button>
+      <button class="btn ghost" id="impFinBtn" title="교사가 가진 지원 결과 파일과 카드의 차이를 보고 고칩니다">최종 수시 지원 결과 맞추기 (엑셀·PDF)</button>
       <button class="btn ghost" id="printAllBtn" title="모든 학생 카드를 입력한 내용 그대로 출력">반영 출력 (전체)</button>
       <button class="btn ghost" id="finAllBtn" title="반 전체의 최종 수시 지원 대학을 한 장에">최종 수시 지원 결과 출력 (전체)</button>
       <button class="btn ghost" id="blankBtn">빈 양식 인쇄</button>
     </div>
   </div>
-  <div class="row" style="margin-bottom:12px"><input id="q" placeholder="이름으로 검색" style="max-width:280px" aria-label="이름으로 검색" ${LOCAL ? "" : "hidden"}>
+  <div class="row" style="margin-bottom:12px"><input id="q" placeholder="카드 번호로 검색 (예: J003)" style="max-width:280px" aria-label="카드 번호로 검색">
     <select id="sortSel" style="max-width:220px" aria-label="정렬"><option value="comp">작성률 높은 순 (상담 순서)</option><option value="num">카드 번호 순</option><option value="upd">최근 수정 순</option></select></div>
   <div id="listBox"><p class="loading">불러오는 중…</p></div>
   <div class="privacy">
@@ -271,6 +279,7 @@ function renderList() {
   $("#newBtn").addEventListener("click", newCardModal);
   $("#bulkBtn").addEventListener("click", bulkModal);
   $("#impBtn").addEventListener("click", () => openImport({ db, cards, openModal, closeModal, toast }));
+  $("#impFinBtn").addEventListener("click", () => openImport({ db, cards, openModal, closeModal, toast, start: "fin" }));
   $("#blankBtn").addEventListener("click", () => doPrint(printCard(null)));
   $("#finAllBtn").addEventListener("click", () => {
     if (!cards.length) { toast("카드가 없습니다."); return; }
@@ -300,7 +309,7 @@ function drawList() {
   const q = ($("#q")?.value || "").trim();
   const sort = $("#sortSel")?.value || "comp";
   const upd = (c) => tsDate(c.updatedAt)?.getTime() || 0;
-  const rows = cards.filter((c) => !q || String(c.who?.name || "").includes(q)) // 이름으로 검색 (이름은 로컬판에만 있음)
+  const rows = cards.filter((c) => !q || cardLabel(c).toUpperCase().includes(q.toUpperCase())) // 카드 번호로 검색
     .map((c) => ({ ...c, _cp: completion(c) }))
     .sort((a, b) => sort === "comp" ? b._cp.pct - a._cp.pct || b._cp.n - a._cp.n : sort === "upd" ? upd(b) - upd(a) : cardLabel(a).localeCompare(cardLabel(b)));
   $("#cnt").textContent = `카드 ${cards.length}장`;
@@ -308,9 +317,9 @@ function drawList() {
     box.innerHTML = `<div class="empty">아직 카드가 없습니다.<br>‘새 카드’를 눌러 학생마다 카드를 만들고 개인번호 안내문을 인쇄해 나눠 주세요.</div>`;
     return;
   }
-  box.innerHTML = `<table class="list"><thead><tr>${LOCAL ? "<th>번호</th><th>이름</th>" : ""}<th>카드 · 내신 총평균</th><th>작성률</th><th>희망</th><th>4년제</th><th>전문대</th><th>최종 수시</th><th>학부모</th><th>최근 수정</th><th></th></tr></thead><tbody>
+  box.innerHTML = `<table class="list"><thead><tr><th>카드 번호 · 내신 총평균</th><th>작성률</th><th>희망</th><th>4년제</th><th>전문대</th><th>최종 수시</th><th>학부모</th><th>최근 수정</th><th></th></tr></thead><tbody>
   ${rows.map((c) => `<tr>
-    ${LOCAL ? `<td class="num">${esc(c.who?.no || "")}</td><td><b>${esc(c.who?.name || "")}</b></td>` : ""}<td class="num" style="white-space:nowrap"><b>${esc(cardLabel(c))}</b> <span class="navg sm" title="내신 총평균">${esc(c.g?.nAll || "-")}</span></td><td class="num"><span class="minimeter"><span style="width:${c._cp.pct}%"></span></span> ${c._cp.pct}%</td><td>${esc(careerTxt(c) || "-")}</td>
+    <td class="num" style="white-space:nowrap"><b>${esc(cardLabel(c))}</b> <span class="navg sm" title="내신 총평균">${esc(c.g?.nAll || "-")}</span></td><td class="num"><span class="minimeter"><span style="width:${c._cp.pct}%"></span></span> ${c._cp.pct}%</td><td>${esc(careerTxt(c) || "-")}</td>
     <td class="num">${countUniv(c.s4)}</td><td class="num">${countUniv(c.s2)}</td>
     <td class="num">${countUniv(c.fin)}</td>
     <td><span class="chip ${c.pcheck?.choice || c.pcheck?.confirm ? "" : "dim"}">${esc(pcheckShort(c.pcheck))}</span></td>
@@ -471,7 +480,7 @@ async function deleteCardDeep(id) {
 
 function delModal(c) {
   const body = openModal("카드 삭제", `
-    <p><b>카드 ${esc(cardLabel(c))}</b>${LOCAL && c.who?.name ? ` (${esc(c.who.name)})` : ""}와 변경 기록, 개인번호를 모두 지웁니다. 되살릴 수 없습니다.</p>
+    <p><b>카드 ${esc(cardLabel(c))}</b>와 변경 기록, 개인번호를 모두 지웁니다. 되살릴 수 없습니다.</p>
     <button class="btn danger" id="goDel">삭제</button>`);
   body.querySelector("#goDel").addEventListener("click", async () => {
     await deleteCardDeep(c.id); closeModal(); toast("삭제했습니다.");
@@ -599,7 +608,6 @@ function susiEntry(key, i) {
       <p class="grp">지원 전략</p>
       ${seg(`${p}.strat`, STRAT)}
       <div class="tools">
-        <a class="btn ghost small" href="${ADIGA}" data-adiga="${p}" target="_blank" rel="noopener noreferrer">대학어디가에서 찾기 ↗</a>
         <a class="btn ghost small" id="req-${key}-${i}" href="https://www.google.com/search?q=${encodeURIComponent("입학처 " + EXAM_YEAR + " 수시 모집요강")}" target="_blank" rel="noopener noreferrer">입학처 모집요강 검색 ↗</a>
       </div>
     </div></details>`;
@@ -627,7 +635,7 @@ function jsEntry(i) {
       </div>
       <p class="grp">합격 예측</p>
       ${seg(`${p}.pred`, PRED)}
-      <div class="tools"><a class="btn ghost small" href="${ADIGA}" data-adiga="${p}" target="_blank" rel="noopener noreferrer">대학어디가에서 찾기 ↗</a></div>
+      <div class="tools" hidden></div>
     </div></details>`;
 }
 
@@ -640,6 +648,7 @@ const finEntry = (r) => {
       <p class="grp">지원 전략</p>${seg(`${p}.strat`, STRAT)}
       <div class="fg">${inp(`${p}.exam`, "면접·실기·논술 일정", "", "w2")}${inp(`${p}.ann`, "합격자 발표일")}${inp(`${p}.wait`, "예비번호 (몇 번)")}</div>
       <p class="grp">합격자 발표 결과</p>${seg(`${p}.res`, RESULT)}
+      <p class="grp">불참</p>${seg(`${p}.absent`, ABSENT)}
     </div></details>`;
 };
 function finHTML() {
@@ -687,8 +696,8 @@ function openCard(id) {
     <div class="cardhead">
       <div>
         <h1>${esc(cardTitle(EXAM_YEAR, GRADE))}</h1>
-        <div class="idline" style="margin-top:10px">카드 <b style="color:var(--pen);font-size:18px" id="cardLabel"></b> <span class="navg" id="nAllChip"></span>
-          ${LOCAL ? `<label>번호 <input data-k="who.no" ${ro("who")} inputmode="numeric" style="width:4.5em"></label><label>이름 <input data-k="who.name" ${ro("who")} style="width:8em"></label>` : ""}</div>
+        <div class="idline" style="margin-top:10px">카드 번호 <b style="color:var(--pen);font-size:18px" id="cardLabel"></b> <span class="navg" id="nAllChip"></span>
+          </div>
       </div>
       <div style="display:grid;gap:8px;justify-items:end">
         <div class="status"><span class="dot off" id="dot"></span><span id="conn">연결 중…</span></div>
@@ -696,6 +705,7 @@ function openCard(id) {
         <div class="row">
           <button class="btn pen" id="printBtn" title="입력한 내용 그대로 출력 (PDF로 저장도 가능)">반영 출력</button>
           <button class="btn ghost" id="finPrintBtn" title="최종 수시 지원 대학만 따로 출력">최종 수시 지원 결과 출력</button>
+          ${t ? `<button class="btn ghost" id="finImpBtn" title="교사 파일과 비교해 다른 점을 고칩니다">지원 결과 파일로 맞추기</button>` : ""}
           <button class="btn ghost" id="printBlank">빈 양식 인쇄</button>
         </div>
       </div>
@@ -712,7 +722,7 @@ function openCard(id) {
     <section class="blk" id="sec-guide"><h2>안내 사항 <small>작성 전에 꼭 읽어 주세요</small></h2>
       <div class="comp"><div class="meter" aria-hidden="true"><span id="compBar"></span></div><p id="compTxt"></p></div>
       <div class="guide">${guideHTML(`<a href="${ADIGA}" data-adiga="" target="_blank" rel="noopener noreferrer">대학어디가</a>`)}</div>
-      <p class="note">각 칸의 ‘대학어디가에서 찾기’(표에서는 대학명 칸 옆 ‘어디가’)를 누르면 대학명·학과가 복사되고 대학어디가가 <b>새 창</b>으로 열립니다. Windows 키 + ← / → 로 두 창을 나란히 놓고 보면서 입력하세요.</p>
+      <p class="note">화면 맨 위 <b>‘대학어디가 (새 창)’</b> 버튼을 누르면 대학어디가가 <b>새 창</b>으로 열립니다. Windows 키 + ← / → 로 두 창을 나란히 놓고 보면서 입력하세요.</p>
     </section>
     ${pcheckHTML()}
     <div id="cardBody"></div>
@@ -722,6 +732,7 @@ function openCard(id) {
   $("#recBtn")?.addEventListener("click", recordModal);
   $("#backBtn")?.addEventListener("click", async () => { await flushNow(); clearSubs(); document.body.classList.remove("fullw"); renderList(); });
   $("#finPrintBtn").addEventListener("click", () => doPrint(printFinal(liveCard())));
+  $("#finImpBtn")?.addEventListener("click", () => openImport({ db, cards: [{ ...liveCard(), id: ctx.cardId }], openModal, closeModal, toast, start: "fin" }));
   $("#printBtn").addEventListener("click", () => doPrint(printCard(liveCard(), { teacher: ctx.role === "teacher" }))); // 반영 출력: 방금 입력한 내용까지
   $("#printBlank").addEventListener("click", () => doPrint(printCard(null)));
   // 탭은 누르는 순간 바뀜 (자동 저장 표시가 바뀌며 화면이 살짝 밀려도 놓치지 않게)
@@ -1028,7 +1039,7 @@ function refreshSummaries() {
   [...FIN_ROWS.filter((r) => r.group === "u"), ...Array.from({ length: finJCount(liveObj("fin"), true) }, (_, i) => ({ id: `j${i + 1}`, group: "j" }))].forEach((r) => {
     const p = `fin.${r.id}`, s = $(`#sum-fin-${r.id}`); if (!s) return;
     const parts = [liveVal(`${p}.univ`), liveVal(`${p}.major`), liveVal(`${p}.type`)].filter(Boolean);
-    const extra = [liveVal(`${p}.quota`) && `모집 ${liveVal(`${p}.quota`)}명`, liveVal(`${p}.comp`) && `경쟁률 ${liveVal(`${p}.comp`)}`, liveVal(`${p}.res`), liveVal(`${p}.wait`) && `예비 ${liveVal(`${p}.wait`)}번`].filter(Boolean);
+    const extra = [liveVal(`${p}.quota`) && `모집 ${liveVal(`${p}.quota`)}명`, liveVal(`${p}.comp`) && `경쟁률 ${liveVal(`${p}.comp`)}`, liveVal(`${p}.res`), liveVal(`${p}.wait`) && `예비 ${liveVal(`${p}.wait`)}번`, liveVal(`${p}.absent`)].filter(Boolean);
     s.textContent = parts.length ? [...parts, ...extra].join(" · ") : "아직 비어 있음";
     s.classList.toggle("blank", !parts.length);
     if (parts.length) applied++;

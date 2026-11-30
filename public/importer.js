@@ -55,7 +55,18 @@ export function guessMap(labels, kind) {
     return i;
   };
   const m = {};
-  if (kind === "naesin") {
+  if (kind === "fin") {
+    m.univ = pick((l) => /대학명|^대학$|대학교?$|학교명/.test(l) && !/구분|유형/.test(l));
+    m.grp = pick((l) => /구분|대학유형|4년제|전문대/.test(l));
+    m.type = pick((l) => /전형/.test(l) && !/일정|일자/.test(l));
+    m.major = pick((l) => /모집단위|학과|학부|전공/.test(l));
+    m.quota = pick((l) => /모집인원|인원/.test(l));
+    m.comp = pick((l) => /경쟁률/.test(l));
+    m.exam = pick((l) => /면접|실기|논술|고사|시험일|일정/.test(l));
+    m.ann = pick((l) => /발표/.test(l) && !/결과/.test(l));
+    m.res = pick((l) => /결과|합격|합불|당락/.test(l));
+    m.wait = pick((l) => /예비|순위/.test(l));
+  } else if (kind === "naesin") {
     m.n1 = pick((l) => /1학년/.test(l));
     m.n2 = pick((l) => /2학년/.test(l));
     m.n3 = pick((l) => /3학년/.test(l));
@@ -148,4 +159,50 @@ export function pdfItemsToRows(pages) {
     }
   }
   return rows;
+}
+
+// ───────── 최종 수시 지원 결과 파일 비교 ─────────
+const normU = (v) => cell(v).replace(/\s|\(.*?\)|（.*?）/g, "").replace(/대학교$/, "대").replace(/대학$/, "대");
+const normM = (v) => cell(v).replace(/\s|\(.*?\)|（.*?）/g, "");
+// 발표 결과 글자 → 앱의 체크 항목
+export function finResult(text, RESULT, ABSENT) {
+  const t = cell(text).replace(/\s/g, ""); const out = {};
+  if (!t) return out;
+  if (/불참|결시|미응시|미참석/.test(t)) out.absent = ABSENT.find((a) => t.includes(a.slice(0, 2))) || ABSENT[0];
+  else if (/예비|대기/.test(t)) { out.res = RESULT[2]; const n = t.match(/\d+/); if (n) out.wait = n[0]; }
+  else if (/불합|탈락|불$/.test(t)) out.res = RESULT[3];
+  else if (/1단계|1차|단계합격/.test(t)) out.res = RESULT[0];
+  else if (/합격|합$|추합|최초/.test(t)) out.res = RESULT[1];
+  return out;
+}
+export function finGroup(grpText, univ) {
+  const g = cell(grpText);
+  if (/전문/.test(g)) return "j";
+  if (/4년|일반|대학교/.test(g)) return "u";
+  const u = cell(univ).replace(/\s/g, "");
+  return /전문대|보건대|폴리텍|대학$/.test(u) && !/대학교$/.test(u) ? "j" : "u";
+}
+// 한 카드: 지금 적힌 최종 지원(fin)과 파일 줄들을 비교 → [{id, group, univ, major, kind:'add'|'chg'|'miss', changes:[{f, from, to}]}]
+export function finDiff(fin, fileRows, FIELDS_F, filledMax) {
+  const ex = Object.entries(fin || {}).filter(([id, r]) => /^[uj][1-9]\d*$/.test(id) && r && cell(r.univ))
+    .map(([id, r]) => ({ id, group: id[0], r, used: false }));
+  const next = { u: filledMax(fin, "u"), j: filledMax(fin, "j") };
+  const out = [];
+  for (const v of fileRows) {
+    if (!cell(v.univ)) continue;
+    const m = ex.find((e) => !e.used && normU(e.r.univ) === normU(v.univ)
+      && (!cell(v.major) || !cell(e.r.major) || normM(e.r.major) === normM(v.major) || normM(e.r.major).includes(normM(v.major)) || normM(v.major).includes(normM(e.r.major))));
+    if (m) {
+      m.used = true;
+      const changes = FIELDS_F.filter((f) => cell(v[f]) && cell(v[f]) !== cell(m.r[f])).map((f) => ({ f, from: cell(m.r[f]), to: cell(v[f]) }));
+      if (changes.length) out.push({ id: m.id, group: m.group, univ: m.r.univ, major: m.r.major || "", kind: "chg", changes });
+    } else {
+      const g = finGroup(v.grp, v.univ);
+      const id = g + (++next[g]);
+      out.push({ id, group: g, univ: v.univ, major: v.major || "", kind: "add",
+        changes: FIELDS_F.filter((f) => cell(v[f])).map((f) => ({ f, from: "", to: cell(v[f]) })) });
+    }
+  }
+  for (const e of ex) if (!e.used) out.push({ id: e.id, group: e.group, univ: e.r.univ, major: e.r.major || "", kind: "miss", changes: [] });
+  return out;
 }
