@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>대입 지원 전략 상담 카드</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Gowun+Batang:wght@700&family=Song+Myung&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="brand">
+    <b id="topTitle">대입 지원 전략 상담 카드</b>
+    <span id="who" class="who"></span>
+  </div>
+  <nav class="topnav">
+    <a class="btn ghost" id="adigaTop" href="https://www.adiga.kr" target="_blank" rel="noopener noreferrer">대학어디가 (새 창)</a>
+    <button class="btn ghost" id="logoutBtn" hidden>로그아웃</button>
+  </nav>
+</header>
+
+<main id="view" aria-live="polite">
+  <p class="loading">불러오는 중…</p>
+</main>
+
+
+<div id="modal" class="modal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="sheet-head"><h2 id="modalTitle"></h2><button class="x" id="modalClose" aria-label="닫기">×</button></div>
+    <div id="modalBody"></div>
+  </div>
+</div>
+
+<div id="toast" class="toast" role="status" hidden></div>
+<div id="print" class="print-area"></div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

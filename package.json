@@ -1,0 +1,10 @@
+{
+  "name": "admission-counsel-card",
+  "private": true,
+  "type": "module",
+  "description": "2028 대입 수시/정시 지원 전략 상담 카드 (Vercel + Firebase)",
+  "engines": { "node": ">=18" },
+  "dependencies": {
+    "firebase-admin": "^12.7.0"
+  }
+}
