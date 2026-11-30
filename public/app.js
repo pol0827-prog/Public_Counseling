@@ -700,6 +700,7 @@ function historyHTML() {
 
 function openCard(id) {
   moreRows.s2 = 0; moreRows.j = 0;
+  cardMode = globalThis.__TEST_MODE || "table"; // 카드를 열 때마다 표로 작성부터
   clearSubs(); closeModal();
   ctx.cardId = id; pending = {}; inflight = {}; cur = {}; mockSig = "";
   const t = ctx.role === "teacher";
@@ -730,12 +731,12 @@ function openCard(id) {
     <div class="navrow">
     <nav class="secnav scroll pagenav" aria-label="쪽">${PAGE_TITLES.map((t, i) => `<a href="#pg-${i + 1}">${t}</a>`).join("")}<a href="#sec-hist">변경 기록</a></nav>
     <nav class="secnav scroll listnav" aria-label="구역">
-      <a href="#sec-guide">안내 사항</a><a href="#sec-career">진로</a><a href="#sec-grade">성적</a><a href="#sec-s4">수시 4년제</a><a href="#sec-s2">수시 전문대</a><a href="#sec-notes">상담 기록</a><a href="#sec-fin">최종 수시 지원 결과</a><a href="#sec-hist">변경 기록</a>
+      <a href="#sec-guide">수시 지원 안내</a><a href="#sec-career">진로</a><a href="#sec-grade">성적</a><a href="#sec-s4">수시 4년제</a><a href="#sec-s2">수시 전문대</a><a href="#sec-notes">상담 기록</a><a href="#sec-fin">최종 수시 지원 결과</a><a href="#sec-hist">변경 기록</a>
     </nav>
     <div class="modebar"><b>작성 방식</b>
       <div class="seg" id="modeSeg"><button type="button" data-v="table" aria-pressed="false">표로 작성 (인쇄물 양식 그대로)</button><button type="button" data-v="list" aria-pressed="false">큰 화면으로 작성</button></div></div>
     </div>
-    <section class="blk" id="sec-guide"><h2>안내 사항 <small>작성 전에 꼭 읽어 주세요</small></h2>
+    <section class="blk" id="sec-guide"><h2>수시 지원 안내 <small>작성 전에 꼭 읽어 주세요</small></h2>
       <div class="comp"><div class="meter" aria-hidden="true"><span id="compBar"></span></div><p id="compTxt"></p></div>
       <div class="guide">${guideHTML(`<a href="${ADIGA}" data-adiga="" target="_blank" rel="noopener noreferrer">대학어디가</a>`)}</div>
       <p class="note">화면 맨 위 <b>‘대학어디가 (새 창)’</b> 버튼을 누르면 대학어디가가 <b>새 창</b>으로 열립니다. Windows 키 + ← / → 로 두 창을 나란히 놓고 보면서 입력하세요.</p>
@@ -759,7 +760,7 @@ function openCard(id) {
   $(".pagenav").addEventListener("click", tabGo);
   $("#modeSeg").addEventListener("click", (e) => {
     const b = e.target.closest("button"); if (!b) return;
-    cardMode = b.dataset.v; try { localStorage.setItem("card-mode", cardMode); } catch {}
+    cardMode = b.dataset.v;
     renderBody();
   });
   renderBody();
@@ -798,7 +799,7 @@ function showTab(id) {
 }
 
 // 작성 방식: 표(종이 양식처럼) / 큰 화면으로 작성
-let cardMode = (() => { try { return localStorage.getItem("card-mode"); } catch { return null; } })() || (innerWidth < 700 ? "list" : "table");
+let cardMode = globalThis.__TEST_MODE || "table"; // 카드를 열면 늘 ‘표로 작성’부터
 function renderBody() {
   const box = $("#cardBody"); if (!box) return;
   $("#modeSeg").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === cardMode)));
@@ -842,7 +843,7 @@ function listBodyHTML() {
     <p class="mix" style="margin-top:22px"><b>${esc(STRAT_REC_TXT)}</b><br><span id="stratMix">지금: 아직 고른 전략이 없습니다</span></p>
     <p class="warn" id="stratWarn" hidden></p>
     ${["s4", "s2"].map((k) => `<section class="blk" id="sec-${k}"><h2>${SUSI[k].title} <small>${k === "s4" ? "6곳 + 6회 제한 밖(+α)" : "개수 제한 없음"}</small></h2>
-      <p class="note" style="margin:0 0 10px">${k === "s4" ? "6곳까지 + 6회 제한 밖 대학(+α)" : "수시 1차 · 개수 제한 없음 · 합격하면 정시 지원 불가"} — 자세한 내용은 <a href="#sec-guide">안내 사항</a></p>
+      <p class="note" style="margin:0 0 10px">${k === "s4" ? "6곳까지 + 6회 제한 밖 대학(+α)" : "수시 1차 · 개수 제한 없음 · 합격하면 정시 지원 불가"} — 자세한 내용은 <a href="#sec-guide">수시 지원 안내</a></p>
       ${susiEntry(k, 0)}
       <div id="ents-${k}">${Array.from({ length: slotCount(k, cur[k], true) }, (_, i) => {
         const h = susiEntry(k, i + 1);

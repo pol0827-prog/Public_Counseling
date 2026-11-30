@@ -413,8 +413,8 @@ body.fullw .card.tabbed section.blk{padding-top:2px}
 .pp.edit .opts2 .seg.ck button{font-size:10.5px}
 body.fullw .navrow{background:transparent}
 body.fullw .secnav{background:transparent}
-.navg{display:inline-flex;align-items:baseline;gap:6px;margin-left:10px;padding:4px 14px;border-radius:999px;background:var(--pen);color:#fff;font-weight:800;font-size:20px;white-space:nowrap;box-shadow:0 0 0 3px var(--hi)}
-.navg::before{content:"내신 총평균";font-size:12px;font-weight:600;opacity:.85}
+.navg{display:inline-flex;align-items:baseline;gap:8px;margin-left:12px;padding:6px 20px;border-radius:999px;background:light-dark(#0e6b63,#2fb3a6);color:light-dark(#fff,#062b28);font-weight:900;font-size:30px;line-height:1.1;white-space:nowrap;box-shadow:0 0 0 3px light-dark(#bfe8e2,#134e48)}
+.navg::before{content:"내신 총평균";font-size:15px;font-weight:600;opacity:.85}
 .pp.edit .big td:first-child .seg.ck{display:grid;grid-template-columns:1fr 1fr;justify-items:start;margin-top:2px}
 
 /* ───────── 화면 전체 사용 (좌우 여백 없음, 크고 시원하게) ───────── */
@@ -450,3 +450,9 @@ body.fullw #saveSt{min-width:19em}
 .pp.edit .mini{position:absolute;right:2px;bottom:1px;font-size:10px;padding:0 4px;color:#777;text-decoration:none;background:#fff;border-radius:3px}
 .pp.edit .mini:hover{color:#1f3fb0}
 @media print{.pp .mini{display:none!important}}
+
+/* 내신 총평균: 어떤 화면에서도 크게 */
+body.fullw .cardhead .navg{font-size:30px}
+.pp.edit .idr .navgp{margin-left:auto;padding:4px 16px;border-radius:999px;background:var(--pen);color:#fff;font-size:clamp(18px,1.6vw,26px);font-weight:800;box-shadow:0 0 0 3px var(--hi)}
+.pp.edit .idr .navgp b{font-size:1.25em}
+.navg.sm{font-size:17px!important}

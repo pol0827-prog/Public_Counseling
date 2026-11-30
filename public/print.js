@@ -56,10 +56,10 @@ function make(d, ed) {
   return { v, td, opts };
 }
 
-function head(d, ed) {
+function head(d, ed, first) {
   // 카드 번호만 (이름·번호·개인번호는 적지 않음). 빈 양식은 손으로 적는 빈칸
   return `<h1>${esc(cardTitle(EXAM_YEAR, GRADE))}</h1>
-  <div class="idr"><div>카드 번호: ${d?.label ? `<b>${esc(d.label)}</b>` : `<span style="min-width:22mm"></span>`}</div></div>`;
+  <div class="idr"><div>카드 번호: ${d?.label ? `<b>${esc(d.label)}</b>` : `<span style="min-width:22mm"></span>`}</div>${first && !ed ? `<div class="navgp">내신 총평균: ${d?.g?.nAll ? `<b>${esc(d.g.nAll)}</b>` : `<span style="min-width:14mm"></span>`}</div>` : ""}</div>`;
 }
 
 function page1(d, ed) {
@@ -67,9 +67,9 @@ function page1(d, ed) {
   const mocks = d ? Object.entries(d.mk || {}).sort((a, b) => (a[1]?.order || 0) - (b[1]?.order || 0)) : [];
   const mockRows = mocks.length || ed ? mocks.map(([mid]) => `<tr>${td(`mk.${mid}.name`)}${MOCK_KEYS.map((f) => td(`mk.${mid}.${f}`)).join("")}</tr>`).join("") + (ed && !mocks.length ? `<tr><td colspan="${MOCK_KEYS.length + 1}" style="color:#888">아래 ‘+ 모의고사 추가’를 누르거나 교사가 성적 자료를 올리면 채워집니다.</td></tr>` : "")
     : Array.from({ length: 3 }, () => `<tr><td style="height:5mm"></td>${MOCK_KEYS.map(() => "<td></td>").join("")}</tr>`).join("");
-  return `${head(d, ed)}
-  ${ed ? `<details class="gdd"${ed.guideOpen ? " open" : ""}><summary class="gdt">안내 사항 <small>작성 전에 꼭 읽어 주세요 · 눌러서 펼치기/접기</small></summary>` : `<h2 class="gdt" style="margin-top:0">안내 사항 <small>작성 전에 꼭 읽어 주세요</small></h2>`}
-  <div class="gd2">${guideHTML('<a href="https://www.adiga.kr" style="color:#1f3fb0">대학어디가(www.adiga.kr)</a>')}</div>${ed ? "</details>" : ""}
+  return `${head(d, ed, true)}
+  <h2 class="gdt" style="margin-top:0">수시 지원 안내 <small>작성 전에 꼭 읽어 주세요</small></h2>
+  <div class="gd2">${guideHTML('<a href="https://www.adiga.kr" style="color:#1f3fb0">대학어디가(www.adiga.kr)</a>')}</div>
   <h2 class="gdt" style="margin-top:0">진로 희망 · 재수 생각 · 전문대 진학 · 성적</h2>
   <table><tr><th style="width:16%">${CAREER[0][1]}</th>${td("career.field", 'style="width:34%"')}<th style="width:16%">${CAREER[1][1]}</th>${td("career.major")}</tr>
   <tr><th>희망 계열</th><td class="l" colspan="3">${opts("career.track", TRACKS.slice(0, TRACKS.indexOf("예체능") + 1), true)}(분야: ${ed ? `<span class="artf">${v("career.art")}</span>` : `<span class="artf">${esc(d ? getPath(d, "career.art") ?? "" : "")}</span>`}) &nbsp; ${opts("career.track", TRACKS.slice(TRACKS.indexOf("예체능") + 1), true)}</td></tr>
@@ -106,7 +106,7 @@ function susiTable(d, key, ed) {
   const c = SUSI[key];
   const n = slotCount(key, d ? d[key] : {}, !!ed);
   const rows = Array.from({ length: n + 1 }, (_, j) => susiRow(d, key, j, ed)).join("");
-  return `<p style="margin:0 0 1.5mm;font-size:7.5pt">※ 지원 원칙·지원 횟수 안내는 1쪽 <b>안내 사항</b>을 보세요. 0번 줄은 작성 예시입니다.${key === "s2" ? " 전문대는 개수 제한이 없어 칸이 모자라면 계속 이어집니다." : ""}</p><table class="su"${ed ? ` id="t-${key}"` : ""}>
+  return `<p style="margin:0 0 1.5mm;font-size:7.5pt">※ 지원 원칙·지원 횟수 안내는 1쪽 <b>수시 지원 안내</b>를 보세요. 0번 줄은 작성 예시입니다.${key === "s2" ? " 전문대는 개수 제한이 없어 칸이 모자라면 계속 이어집니다." : ""}</p><table class="su"${ed ? ` id="t-${key}"` : ""}>
   <colgroup><col style="width:3%"><col style="width:8%"><col style="width:4.5%"><col style="width:6.5%"><col style="width:7.5%">
   ${"<col style='width:3.4%'>".repeat(9)}<col style="width:4.5%"><col style="width:4.6%">${"<col style='width:4%'>".repeat(4)}<col style="width:6%"><col style="width:6%"><col style="width:7.5%"></colgroup>
   <thead><tr><th rowspan="2">수시</th><th rowspan="2">${c.univLabel}</th><th rowspan="2">전형 구분<br>(${c.types.join("/")})</th><th rowspan="2">전형유형<br>(세부전형명)</th><th>단과대학</th>
@@ -172,7 +172,7 @@ export function formPages(d, ed) {
     head(d, ed) + finTable(d, ed),
   ];
 }
-export const PAGE_TITLES = ["1쪽 학생 성적 및 진로 정보", "2쪽 수시 지원 4년제", "3쪽 수시 지원 전문대", "4쪽 수시 지원 상담 기록", "5쪽 최종 수시 지원 결과(지원전, 지원후)"];
+export const PAGE_TITLES = ["1쪽 수시 지원 안내 · 학생 성적 및 진로 정보", "2쪽 수시 지원 4년제", "3쪽 수시 지원 전문대", "4쪽 수시 지원 상담 기록", "5쪽 최종 수시 지원 결과(지원전, 지원후)"];
 
 export function printCard(d, opts = {}) {
   const when = new Date().toLocaleString("ko-KR");
