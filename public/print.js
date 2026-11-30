@@ -1,12 +1,13 @@
 // 종이 양식 (A4 가로). HWP 원본 표 구성. 위쪽에 번호·이름·개인번호를 손으로 적는 칸 (로컬판은 번호·이름을 채움).
 import { EXAM_YEAR, GRADE } from "./config.js";
 import {
-  NAESIN, MOCK, MOCK_KEYS, SUSI, S4_MAIN, slotCount, slotLabel, S4_RULE, S2_RULE, EXEMPT_NOTE, STRAT, JS_GUN, PRED, CAREER, TRACKS, RETAKE,
+  NAESIN, MOCK, MOCK_KEYS, SUSI, S4_MAIN, slotCount, slotLabel, S4_RULE, S2_RULE, EXEMPT_NOTE, STRAT, RESULT, AFTER, FIN_WAIT_NOTE, JS_GUN, PRED, CAREER, TRACKS, RETAKE,
   FIN_ROWS, FIN_GROUPS, finJCount, ROUNDS, NOTES, MATCH, PBASIS, EX_CARD, isExample, guideHTML, PCHOICE, NOTICE, SUSI_RULE, STRAT_REC_TXT, TYPE_RULE, JC_ROUNDS, JC_RULE, getPath, esc, cardTitle,
 } from "./schema.js";
 
 export const CSS = `
 @page{size:A4 landscape;margin:8mm 8mm 10mm;@bottom-center{content:counter(page) " / " counter(pages) "쪽";font:8pt "Noto Sans KR","Malgun Gothic",sans-serif;color:#444}}
+.pp .og3,.pp .og2{display:grid;justify-content:center;gap:0 1.4mm;white-space:nowrap;font-size:6.2pt;line-height:1.08;text-align:left}.pp .og3{grid-template-columns:repeat(3,auto)}.pp .og2{grid-template-columns:repeat(2,auto)}.pp .fint td,.pp .fint th{padding:.35mm .5mm;font-size:7.5pt}.pp .finnote{margin:2mm 0 1mm;font-size:8pt;border:.6pt solid #000;padding:1.5mm 2mm}
 .pp{font:8pt/1.3 "Noto Sans KR","Malgun Gothic",sans-serif;color:#000}
 .pp h1{font-size:13pt;text-align:center;margin:0 0 3mm;font-weight:700}
 .pp .idr{display:flex;justify-content:flex-end;gap:10mm;font-size:10pt;margin-bottom:2mm}
@@ -135,18 +136,19 @@ function jsTable(d, ed) {
 
 // 최종 수시 지원 한 줄. 화면에서 전문대 칸을 이어 붙일 때도 씀
 export function finRow(d, gkey, no, ed) {
-  const { td } = make(d, ed);
+  const { td, opts } = make(d, ed);
   const p = `fin.${gkey}${no}`;
-  return `<tr data-slot="${no}"><th>${no}${no === 0 ? ' <span style="color:#8a8a8a;font-weight:400">예시</span>' : ""}</th>${td(`${p}.univ`, 'style="height:6.6mm"')}${td(`${p}.type`)}${td(`${p}.major`)}${td(`${p}.quota`)}${td(`${p}.comp`)}</tr>`;
+  return `<tr data-slot="${no}"><th>${no}${no === 0 ? ' <span style="color:#8a8a8a;font-weight:400">예시</span>' : ""}</th>${td(`${p}.univ`, 'style="height:5.6mm"')}${td(`${p}.type`)}${td(`${p}.major`)}${td(`${p}.quota`)}${td(`${p}.comp`)}<td><div class="og3">${opts(`${p}.strat`, STRAT)}</div></td>${td(`${p}.exam`)}${td(`${p}.ann`)}<td><div class="og2">${opts(`${p}.res`, RESULT)}</div></td>${td(`${p}.wait`)}</tr>`;
 }
 export function finTable(d, ed) {
-  return `<h1 style="font-size:11pt;text-align:left">최종 수시 지원 대학</h1>
+  return `<h1 style="font-size:11pt;text-align:left">최종 수시 지원 결과</h1>
   ${FIN_GROUPS.map((g) => {
     const n = g.key === "j" ? finJCount(d?.fin, !!ed) : g.n;
-    return `<table${ed ? ` id="t-fin-${g.key}"` : ""}><colgroup><col style="width:8%"><col style="width:26%"><col style="width:20%"><col style="width:22%"><col style="width:12%"><col style="width:12%"></colgroup>
-  <thead><tr><th>${g.title}</th><th>대학</th><th>전형</th><th>모집단위(학과)</th><th>최종 모집인원</th><th>최종 경쟁률</th></tr></thead>
+    return `<table class="fint"${ed ? ` id="t-fin-${g.key}"` : ""}><colgroup><col style="width:5%"><col style="width:12%"><col style="width:9%"><col style="width:11%"><col style="width:5%"><col style="width:5%"><col style="width:14%"><col style="width:10%"><col style="width:7%"><col style="width:15%"><col style="width:7%"></colgroup>
+  <thead><tr><th>${g.title}</th><th>대학</th><th>전형</th><th>모집단위(학과)</th><th>최종<br>모집인원</th><th>최종<br>경쟁률</th><th>지원 전략</th><th>면접·실기·논술<br>일정</th><th>합격자<br>발표일</th><th>합격자 발표 결과</th><th>예비번호</th></tr></thead>
   <tbody>${Array.from({ length: n + 1 }, (_, i) => finRow(d, g.key, i, ed)).join("")}</tbody></table>`;
-  }).join("")}`;
+  }).join("")}
+  <div class="finnote">※ ${FIN_WAIT_NOTE}<br><b>모두 떨어진 경우:</b> &nbsp;${make(d, ed).opts("fin.after", AFTER, true)}</div>`;
 }
 
 function roundsTable(d, ed) {
@@ -155,23 +157,22 @@ function roundsTable(d, ed) {
     <tbody class="e"><tr><td>상담일<br><span style="color:#1f3fb0">${v(`c${n}_date`)}</span><br><br>학생·학부모<br>의견 일치<br>${opts(`c${n}_match`, MATCH)}</td>${NOTES.map(([f]) => td(`c${n}_${f}`, "", true)).join("")}</tr></tbody></table>`).join("");
 }
 
-// 6쪽 각각의 내용 (인쇄와 화면 편집이 같은 표를 씀)
+// 5쪽 각각의 내용 (인쇄와 화면 편집이 같은 표를 씀)
 export function formPages(d, ed) {
   return [
     page1(d, ed),
     head(d, ed) + susiTable(d, "s4", ed),
     head(d, ed) + susiTable(d, "s2", ed),
-    head(d, ed) + jsTable(d, ed),
     head(d, ed) + roundsTable(d, ed),
     head(d, ed) + finTable(d, ed),
   ];
 }
-export const PAGE_TITLES = ["1쪽 안내·진로·성적", "2쪽 수시 4년제", "3쪽 수시 전문대", "4쪽 정시", "5쪽 상담 기록", "6쪽 최종 수시 지원"];
+export const PAGE_TITLES = ["1쪽 안내·진로·성적", "2쪽 수시 4년제", "3쪽 수시 전문대", "4쪽 상담 기록", "5쪽 최종 수시 지원 결과"];
 
 export function printCard(d, opts = {}) {
   const when = new Date().toLocaleString("ko-KR");
   const pages = formPages(d);
-  pages[5] += `<p class="foot">${d ? `출력 ${esc(when)} · 개인 성적이 담긴 문서입니다. 상담이 끝나면 파쇄해 주세요.` : "빈 양식"}</p>`;
+  pages[pages.length - 1] += `<p class="foot">${d ? `출력 ${esc(when)} · 개인 성적이 담긴 문서입니다. 상담이 끝나면 파쇄해 주세요.` : "빈 양식"}</p>`;
   return `<style>${CSS}</style><div class="pp">${pages.map((p, i) => i ? `<div class="pg">${p}</div>` : p).join("")}</div>`;
 }
 
@@ -193,7 +194,7 @@ export function printSlips(list, site) {
 // 최종 수시 지원 대학만 따로 출력 (한 학생)
 export function printFinal(d, opts = {}) {
   return `<style>${CSS}</style><div class="pp">${head(d)}${finTable(d)}
-    <p class="foot">출력 ${esc(new Date().toLocaleString("ko-KR"))} · 최종 수시 지원 대학</p></div>`;
+    <p class="foot">출력 ${esc(new Date().toLocaleString("ko-KR"))} · 최종 수시 지원 결과</p></div>`;
 }
 
 // 최종 수시 지원 대학 전체 요약 (교사: 반 전체를 한눈에)
@@ -202,7 +203,7 @@ export function printFinalAll(list, opts = {}) {
   const items = (fin, g) => Object.entries(fin || {})
     .filter(([id, r]) => id[0] === g && id.slice(1) !== "0" && r && String(r.univ || "").trim())
     .sort((a, b) => +a[0].slice(1) - +b[0].slice(1))
-    .map(([, r]) => `<div class="fi-item">${esc(r.univ)} ${esc(r.major || "")}${r.type ? ` <span class="sm">(${esc(r.type)})</span>` : ""}${r.comp ? ` <span class="sm">${esc(r.comp)}:1</span>` : ""}</div>`);
+    .map(([, r]) => `<div class="fi-item">${esc(r.univ)} ${esc(r.major || "")}${r.type ? ` <span class="sm">(${esc(r.type)})</span>` : ""}${r.comp ? ` <span class="sm">${esc(r.comp)}:1</span>` : ""}${r.strat ? ` <b class="sm">[${esc(r.strat)}]</b>` : ""}${r.res ? ` <b class="sm">→ ${esc(r.res)}${r.wait ? ` ${esc(r.wait)}번` : ""}</b>` : ""}</div>`);
   const rows = list.map((c) => {
     const u = items(c.fin, "u"), j = items(c.fin, "j");
     return `<tr><td>${local ? esc(c.who?.no || "") : ""}</td><td>${local ? esc(c.who?.name || "") : ""}</td><td>${esc(c.label || "")}</td>
@@ -210,9 +211,9 @@ export function printFinalAll(list, opts = {}) {
   }).join("");
   return `<style>${CSS}
   .pp .fall td{vertical-align:top;font-size:7.5pt}.pp .fall .l{text-align:left}.pp .fi-item{padding:.3mm 0;border-bottom:.3pt dotted #bbb}.pp .fi-item:last-child{border:0}.pp .sm{color:#555;font-size:6.8pt}</style>
-  <div class="pp"><h1>&lt;${esc(EXAM_YEAR)}학년도 대입 최종 수시 지원 대학 (전체)&gt;</h1>
+  <div class="pp"><h1>&lt;${esc(EXAM_YEAR)}학년도 대입 최종 수시 지원 결과 (전체)&gt;</h1>
   <table class="fall"><colgroup><col style="width:5%"><col style="width:9%"><col style="width:6%"><col style="width:36%"><col style="width:4%"><col style="width:36%"><col style="width:4%"></colgroup>
-  <thead><tr><th>번호</th><th>이름</th><th>카드</th><th>4년제 (대학 · 학과 · 전형 · 최종 경쟁률)</th><th>곳</th><th>전문대 (대학 · 학과 · 전형 · 최종 경쟁률)</th><th>곳</th></tr></thead>
+  <thead><tr><th>번호</th><th>이름</th><th>카드</th><th>4년제 (대학 · 학과 · 전형 · 경쟁률 · 전략 → 결과)</th><th>곳</th><th>전문대 (대학 · 학과 · 전형 · 경쟁률 · 전략 → 결과)</th><th>곳</th></tr></thead>
   <tbody>${rows}</tbody></table>
   <p class="foot">출력 ${esc(new Date().toLocaleString("ko-KR"))} · ${list.length}명${local ? "" : " · 번호·이름은 손으로 적으세요"}</p></div>`;
 }

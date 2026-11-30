@@ -9,7 +9,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { firebaseConfig, EXAM_YEAR, GRADE, IDLE_LOGOUT_MIN } from "./config.js";
 import {
-  NAESIN, MOCK, MOCK_KEYS, SUSI, S4_MAIN, slotCount, finJCount, slotLabel, S4_RULE, S2_RULE, EXEMPT, EXEMPT_NOTE, FIN_GROUPS, STRAT, JS_GUN, PRED, PBASIS, CAREER, TRACKS, ROUNDS, NOTES, RETAKE, FIN_ROWS, MATCH, NOTICE, WRITE_RULE, completion, SUSI_RULE, STRAT_REC_TXT, TYPE_RULE, JC_ROUNDS, JC_RULE,
+  NAESIN, MOCK, MOCK_KEYS, SUSI, S4_MAIN, slotCount, finJCount, slotLabel, S4_RULE, S2_RULE, EXEMPT, EXEMPT_NOTE, FIN_GROUPS, STRAT, RESULT, AFTER, FIN_WAIT_NOTE, JS_GUN, PRED, PBASIS, CAREER, TRACKS, ROUNDS, NOTES, RETAKE, FIN_ROWS, MATCH, NOTICE, WRITE_RULE, completion, SUSI_RULE, STRAT_REC_TXT, TYPE_RULE, JC_ROUNDS, JC_RULE,
   ROLE_NAME, getPath, esc, cardTitle, fieldLabel, examId, EX_CARD, isExample, guideHTML, PCONFIRM, PCHOICE, pcheckShort,
 } from "./schema.js";
 import { printCard, printFinal, printFinalAll, printSlips, formPages, PAGE_TITLES, CSS as FORM_CSS, susiRow, finRow } from "./print.js";
@@ -246,7 +246,7 @@ function renderList() {
       <button class="btn pen" id="bulkBtn">개인번호 일괄 발급</button>
       <button class="btn ghost" id="impBtn">성적 자료 올리기 (엑셀·PDF)</button>
       <button class="btn ghost" id="printAllBtn" title="모든 학생 카드를 입력한 내용 그대로 출력">반영 출력 (전체)</button>
-      <button class="btn ghost" id="finAllBtn" title="반 전체의 최종 수시 지원 대학을 한 장에">최종 지원 대학 출력 (전체)</button>
+      <button class="btn ghost" id="finAllBtn" title="반 전체의 최종 수시 지원 대학을 한 장에">최종 수시 지원 결과 출력 (전체)</button>
       <button class="btn ghost" id="blankBtn">빈 양식 인쇄</button>
     </div>
   </div>
@@ -308,10 +308,10 @@ function drawList() {
     box.innerHTML = `<div class="empty">아직 카드가 없습니다.<br>‘새 카드’를 눌러 학생마다 카드를 만들고 개인번호 안내문을 인쇄해 나눠 주세요.</div>`;
     return;
   }
-  box.innerHTML = `<table class="list"><thead><tr>${LOCAL ? "<th>번호</th><th>이름</th>" : ""}<th>카드 · 내신 총평균</th><th>작성률</th><th>희망</th><th>4년제</th><th>전문대</th><th>정시</th><th>최종 수시</th><th>학부모</th><th>최근 수정</th><th></th></tr></thead><tbody>
+  box.innerHTML = `<table class="list"><thead><tr>${LOCAL ? "<th>번호</th><th>이름</th>" : ""}<th>카드 · 내신 총평균</th><th>작성률</th><th>희망</th><th>4년제</th><th>전문대</th><th>최종 수시</th><th>학부모</th><th>최근 수정</th><th></th></tr></thead><tbody>
   ${rows.map((c) => `<tr>
     ${LOCAL ? `<td class="num">${esc(c.who?.no || "")}</td><td><b>${esc(c.who?.name || "")}</b></td>` : ""}<td class="num" style="white-space:nowrap"><b>${esc(cardLabel(c))}</b> <span class="navg sm" title="내신 총평균">${esc(c.g?.nAll || "-")}</span></td><td class="num"><span class="minimeter"><span style="width:${c._cp.pct}%"></span></span> ${c._cp.pct}%</td><td>${esc(careerTxt(c) || "-")}</td>
-    <td class="num">${countUniv(c.s4)}</td><td class="num">${countUniv(c.s2)}</td><td class="num">${countUniv(c.js)}</td>
+    <td class="num">${countUniv(c.s4)}</td><td class="num">${countUniv(c.s2)}</td>
     <td class="num">${countUniv(c.fin)}</td>
     <td><span class="chip ${c.pcheck?.choice || c.pcheck?.confirm ? "" : "dim"}">${esc(pcheckShort(c.pcheck))}</span></td>
     <td>${esc(hhmm(tsDate(c.updatedAt)))} ${c.updatedBy ? "· " + esc(ROLE_NAME[c.updatedBy] || "") : ""}</td>
@@ -637,14 +637,19 @@ const finEntry = (r) => {
     <div class="entbody">
       <div class="fg">${inp(`${p}.univ`, "대학", "", "w2")}${inp(`${p}.type`, "전형")}${inp(`${p}.major`, "모집단위 (학과)")}
         ${inp(`${p}.quota`, "최종 모집인원", num)}${inp(`${p}.comp`, "최종 경쟁률 (예: 12.4)")}</div>
+      <p class="grp">지원 전략</p>${seg(`${p}.strat`, STRAT)}
+      <div class="fg">${inp(`${p}.exam`, "면접·실기·논술 일정", "", "w2")}${inp(`${p}.ann`, "합격자 발표일")}${inp(`${p}.wait`, "예비번호 (몇 번)")}</div>
+      <p class="grp">합격자 발표 결과</p>${seg(`${p}.res`, RESULT)}
     </div></details>`;
 };
 function finHTML() {
   const row = finEntry;
-  return `<section class="blk" id="sec-fin"><h2>최종 수시 지원 대학 <small>상담 때 대학과 실제 원서 낸 대학이 다를 수 있어 따로 적습니다</small></h2>
+  return `<section class="blk" id="sec-fin"><h2>최종 수시 지원 결과 <small>상담 때 대학과 실제 원서 낸 대학이 다를 수 있어 따로 적습니다</small></h2>
     <div class="tools" style="margin:0 0 10px"><span id="finSum" class="note" style="margin:0"></span></div>
     ${FIN_GROUPS.map((g) => `<h3 style="margin:16px 0 8px">${g.title} <small style="font-weight:400;color:var(--mute)">${g.key === "j" ? "개수 제한 없음 · 칸이 모자라면 계속 이어집니다" : g.n + "칸"}</small></h3>
-      <div id="finlist-${g.key}">${Array.from({ length: (g.key === "j" ? finJCount(cur.fin, true) : g.n) + 1 }, (_, i) => row({ id: `${g.key}${i}`, group: g.key, no: i })).join("")}</div>`).join("")}</section>`;
+      <div id="finlist-${g.key}">${Array.from({ length: (g.key === "j" ? finJCount(cur.fin, true) : g.n) + 1 }, (_, i) => row({ id: `${g.key}${i}`, group: g.key, no: i })).join("")}</div>`).join("")}
+    <p class="note" style="margin-top:16px">※ ${FIN_WAIT_NOTE}</p>
+    <p class="grp">모두 떨어진 경우</p>${seg("fin.after", AFTER)}</section>`;
 }
 
 function roundsHTML() {
@@ -669,6 +674,7 @@ function historyHTML() {
 }
 
 function openCard(id) {
+  moreRows.s2 = 0; moreRows.j = 0;
   clearSubs(); closeModal();
   ctx.cardId = id; pending = {}; inflight = {}; cur = {}; mockSig = "";
   const t = ctx.role === "teacher";
@@ -689,7 +695,7 @@ function openCard(id) {
         <div class="status" id="saveSt"></div>
         <div class="row">
           <button class="btn pen" id="printBtn" title="입력한 내용 그대로 출력 (PDF로 저장도 가능)">반영 출력</button>
-          <button class="btn ghost" id="finPrintBtn" title="최종 수시 지원 대학만 따로 출력">최종 지원 대학 출력</button>
+          <button class="btn ghost" id="finPrintBtn" title="최종 수시 지원 대학만 따로 출력">최종 수시 지원 결과 출력</button>
           <button class="btn ghost" id="printBlank">빈 양식 인쇄</button>
         </div>
       </div>
@@ -698,7 +704,7 @@ function openCard(id) {
     <div class="navrow">
     <nav class="secnav scroll pagenav" aria-label="쪽">${PAGE_TITLES.map((t, i) => `<a href="#pg-${i + 1}">${t}</a>`).join("")}<a href="#sec-pcheck">학부모 확인</a><a href="#sec-hist">변경 기록</a></nav>
     <nav class="secnav scroll listnav" aria-label="구역">
-      <a href="#sec-guide">안내 사항</a><a href="#sec-pcheck">학부모 확인</a><a href="#sec-career">진로</a><a href="#sec-grade">성적</a><a href="#sec-s4">수시 4년제</a><a href="#sec-s2">수시 전문대</a><a href="#sec-js">정시</a><a href="#sec-notes">상담 기록</a><a href="#sec-fin">최종 수시 지원</a><a href="#sec-hist">변경 기록</a>
+      <a href="#sec-guide">안내 사항</a><a href="#sec-pcheck">학부모 확인</a><a href="#sec-career">진로</a><a href="#sec-grade">성적</a><a href="#sec-s4">수시 4년제</a><a href="#sec-s2">수시 전문대</a><a href="#sec-notes">상담 기록</a><a href="#sec-fin">최종 수시 지원 결과</a><a href="#sec-hist">변경 기록</a>
     </nav>
     <div class="modebar"><b>작성 방식</b>
       <div class="seg" id="modeSeg"><button type="button" data-v="table" aria-pressed="false">표로 작성 (인쇄물 양식 그대로)</button><button type="button" data-v="list" aria-pressed="false">큰 화면으로 작성</button></div></div>
@@ -818,8 +824,6 @@ function listBodyHTML() {
           <p class="note" style="margin:0 0 10px">${EXEMPT.map(([g, l]) => `<b>${esc(g)}</b> ${esc(l)}`).join(" · ")}. 해마다 바뀔 수 있으니 모집요강으로 다시 확인하세요.</p>` + h : h;
       }).join("")}</div>
       ${k === "s2" ? `<p class="note">전문대는 개수 제한이 없습니다. 마지막 칸을 쓰면 빈 칸이 자동으로 하나 더 생깁니다.</p>` : ""}</section>`).join("")}
-    <section class="blk" id="sec-js"><h2>정시 <small>가·나·다군 각 2안</small></h2>
-      ${jsEntry(0)}${JS_GUN.map((_, i) => jsEntry(i + 1)).join("")}</section>
     ${roundsHTML()}
     ${finHTML()}
 `;
@@ -835,9 +839,20 @@ function drawMock(mk) {
 
 // 전문대(수시·최종) 칸: 마지막 칸에 내용이 들어가면 빈 칸을 하나 더 붙임 (두 작성 방식 모두)
 function drawS2() { ensureSpare(); }
+// [+ 칸 더 추가] 로 늘린 빈 칸 수 (카드를 열 때마다 0부터)
+const moreRows = { s2: 0, j: 0 };
+function addMoreBtns() {
+  if (!canWrite) return;
+  for (const [sel, k] of [["#t-s2", "s2"], ["#ents-s2", "s2"], ["#t-fin-j", "j"], ["#finlist-j", "j"]]) {
+    const el = $(sel);
+    if (!el || el.nextElementSibling?.dataset?.more) continue;
+    el.insertAdjacentHTML("afterend", `<button type="button" class="btn ghost small no-print" data-more="${k}" style="margin:6px 0">+ 전문대 칸 5개 더 추가</button>`);
+  }
+}
 function ensureSpare() {
   const ed = { canWrite, teacher: ctx.role === "teacher" };
-  const s2need = slotCount("s2", liveObj("s2"), true), jneed = finJCount(liveObj("fin"), true);
+  const s2need = slotCount("s2", liveObj("s2"), true) + moreRows.s2, jneed = finJCount(liveObj("fin"), true) + moreRows.j;
+  addMoreBtns();
   let added = false;
   const t2 = $("#t-s2");
   if (t2) {
@@ -1013,12 +1028,12 @@ function refreshSummaries() {
   [...FIN_ROWS.filter((r) => r.group === "u"), ...Array.from({ length: finJCount(liveObj("fin"), true) }, (_, i) => ({ id: `j${i + 1}`, group: "j" }))].forEach((r) => {
     const p = `fin.${r.id}`, s = $(`#sum-fin-${r.id}`); if (!s) return;
     const parts = [liveVal(`${p}.univ`), liveVal(`${p}.major`), liveVal(`${p}.type`)].filter(Boolean);
-    const extra = [liveVal(`${p}.quota`) && `모집 ${liveVal(`${p}.quota`)}명`, liveVal(`${p}.comp`) && `경쟁률 ${liveVal(`${p}.comp`)}`].filter(Boolean);
+    const extra = [liveVal(`${p}.quota`) && `모집 ${liveVal(`${p}.quota`)}명`, liveVal(`${p}.comp`) && `경쟁률 ${liveVal(`${p}.comp`)}`, liveVal(`${p}.res`), liveVal(`${p}.wait`) && `예비 ${liveVal(`${p}.wait`)}번`].filter(Boolean);
     s.textContent = parts.length ? [...parts, ...extra].join(" · ") : "아직 비어 있음";
     s.classList.toggle("blank", !parts.length);
     if (parts.length) applied++;
   });
-  const cp = completion(Object.fromEntries(["career", "s4", "s2", "js"].map((k) => [k, liveObj(k)])));
+  const cp = completion(Object.fromEntries(["career", "s4", "s2"].map((k) => [k, liveObj(k)])));
   const cb = $("#compBar"); if (cb) cb.style.width = cp.pct + "%";
   const ct = $("#compTxt"); if (ct) ct.textContent = cp.n ? `내 작성률 ${cp.pct}% · 작성한 대학 ${cp.n}곳 — 작성이 다 된 학생부터 상담합니다` : "내 작성률 0% — 아직 대학을 적지 않았습니다. 작성이 다 된 학생부터 상담합니다";
   const nc = $("#nAllChip");
@@ -1113,6 +1128,13 @@ addEventListener("beforeunload", (e) => { if (Object.keys(pending).length) { flu
 addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flush(); });
 
 view.addEventListener("focusout", (e) => { if (e.target.closest?.("[data-k]") && Object.keys(pending).length) { clearTimeout(saveTimer); flush(); } });
+view.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-more]");
+  if (!b) return;
+  moreRows[b.dataset.more] += 5;
+  ensureSpare();
+  toast("전문대 칸을 5개 더 만들었습니다. 내용을 쓴 칸만 저장·출력됩니다.");
+});
 view.addEventListener("input", (e) => {
   const el = e.target.closest("input[data-k],textarea[data-k],select[data-k]");
   if (el && !el.readOnly && !el.disabled) queue(el.dataset.k, el.value);

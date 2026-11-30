@@ -372,6 +372,11 @@ body.fullw .card{background:transparent}
 .pp.edit .seg.ck button::before{content:"□ "}
 .pp.edit .seg.ck button[aria-pressed=true]{background:none;color:#1f3fb0;font-weight:700}
 .pp.edit .seg.ck button[aria-pressed=true]::before{content:"■ "}
+.pp.edit .og3,.pp.edit .og2{display:block}
+.pp.edit .og3 .seg.ck,.pp.edit .og2 .seg.ck{display:grid;justify-content:center;gap:0 8px}
+.pp.edit .og3 .seg.ck{grid-template-columns:repeat(3,auto)}.pp.edit .og2 .seg.ck{grid-template-columns:repeat(2,auto)}
+.pp.edit .og3 .seg.ck button,.pp.edit .og2 .seg.ck button{font-size:12px;padding:2px 1px}
+.pp.edit .finnote .seg.ck.inl button{font-size:13px}
 .pp.edit .seg.ck button:disabled{cursor:default;color:#555}
 .pp.edit .opts2 .seg.ck{display:contents}
 .pp.edit .ratio .fi{display:inline-block;width:3.2em}
